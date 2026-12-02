@@ -1,8 +1,7 @@
-# Nginx 反向代理与负载均衡详解：构建高性能 Web 架构的核心利器
+# Nginx 反向代理与负载均衡
 
-在现代 Web 应用架构中，Nginx 作为一款高性能的 HTTP 服务器和反向代理服务器，被广泛应用于流量分发、安全防护、静态资源服务以及负载均衡等场景。其中，**反向代理（Reverse Proxy）** 和 **负载均衡（Load Balancing）** 是 Nginx 最核心、最常用的功能之一。本文将深入讲解这两个概念的原理、配置方法及最佳实践，帮助你构建高可用、可扩展的 Web 服务架构。
+Nginx 既是 HTTP 服务器也是反向代理，可用于 TLS 终止、静态资源、缓存、限流和多后端负载均衡。本笔记整理其基本配置、策略与验证方法。
 
----
 
 ## 一、什么是反向代理？
 
@@ -37,7 +36,6 @@ server {
 
 > 注意：`proxy_set_header` 用于将客户端原始信息传递给后端，避免后端获取到的是 Nginx 的 IP。
 
----
 
 ## 二、什么是负载均衡？
 
@@ -65,7 +63,6 @@ location / {
 }
 ```
 
----
 
 ## 三、Nginx 支持的负载均衡策略
 
@@ -105,7 +102,7 @@ upstream backend {
 }
 ```
 
-> ⚠️ 注意：使用 `ip_hash` 时不能设置 `weight`，且 NAT 环境下多个用户可能共享同一个公网 IP，导致负载不均。
+注意：NAT 环境下多个用户可能共享同一个公网 IP，导致流量集中；权重和会话保持策略应结合所用 Nginx 版本与模块行为验证。
 
 ### 3.4 最少连接（least_conn）
 
@@ -123,7 +120,6 @@ upstream backend {
 
 通过 `nginx-sticky-module` 或 `ngx_http_upstream_consistent_hash` 模块实现更高级的会话保持或缓存友好分发（需编译安装）。
 
----
 
 ## 四、健康检查与故障转移
 
@@ -147,7 +143,6 @@ Nginx 开源版本**不支持主动健康检查**，但可通过以下方式实�
 
 商业版 Nginx Plus 提供 `health_check` 指令，可定期探测后端状态。开源用户可借助 `nginx_upstream_check_module` 等第三方模块实现。
 
----
 
 ## 五、实战示例：搭建高可用 Web 服务
 
@@ -187,7 +182,6 @@ server {
 }
 ```
 
----
 
 ## 六、最佳实践建议
 
@@ -215,22 +209,9 @@ server {
 5. **监控与告警**
    通过 Prometheus + nginx-vts-module 监控 upstream 状态。
 
----
 
 ## 七、总结
 
-Nginx 的反向代理与负载均衡功能是构建现代 Web 架构的基石。它不仅提升了系统的性能与可扩展性，还增强了安全性和运维灵活性。通过合理配置 upstream 策略、健康检查机制和请求头传递，你可以轻松应对高并发、高可用的业务需求。
+Nginx 反向代理与负载均衡需要同时配置上游、请求头、超时、健康检查和日志。部署后先使用 `nginx -t` 校验配置，再通过压测和故障演练验证流量分配、会话行为和故障转移。
 
-无论你是运维工程师、后端开发者，还是系统架构师，掌握 Nginx 的这些核心能力，都将为你的技术栈增添强大武器。
-
-> **小贴士**：生产环境中务必进行压力测试（如使用 wrk、ab 工具），验证负载均衡效果和故障转移能力。
-
----
-
-**延伸阅读**：
-
-- [Nginx 官方文档 - HTTP Load Balancing](https://nginx.org/en/docs/http/load_balancing.html)
-- 《Nginx 高性能 Web 服务器详解》
-- 使用 Docker 快速搭建 Nginx + 多后端测试环境
-
-希望这篇博客能帮助你深入理解并高效使用 Nginx 的反向代理与负载均衡功能！
+参考资料：[Nginx HTTP Load Balancing](https://nginx.org/en/docs/http/load_balancing.html)

@@ -1,36 +1,40 @@
-# 建立者的碎碎念
+# 我的技术笔记
 
-作为一名入门从业者;我认为在 AI 高速发展的大背景下,非底层的开发人员已经岌岌可危,所以目前最好的方向就是:"开发+运维";自动化;容器化;是未来运维技术发展的主要方向;所以我们主要围绕以下关键词进行活动:
+这里记录 AI 工程、软件开发、计算机网络和基础设施运维的学习与实践，重点保留可复核的命令、配置、故障过程与设计结论。
 
-- 高并发后端编程
-- 自动化运维
-- 容器
-- k8s
+## 知识地图
 
-当然,我更推荐游戏开发这个行业,但是游戏开发行业是需要资本的;
-所以还是老老实实的当24小时待命牛马吧;
+| 领域 | 内容 | 入口 |
+| --- | --- | --- |
+| AI | 提示工程、模型行为、工具调用与智能体 | [AI](AI/README.md) |
+| 开发 | Go、Python、算法、SQL 与工具链 | [Development](Development/README.md) |
+| 计算机组成 | 磁盘、存储与底层硬件原理 | [计算机组成原理](BasicPrinciplesOfComputerOrganization/README.md) |
+| 英语 | 词性、时态与语法速查 | [English](English/README.md) |
+| 数学 | 极限、导数、三角、对数与模运算 | [Mathematics](Mathematics/README.md) |
+| 网络 | WebSocket、MTU、VPN 与代理 | [Networking](README.md) |
+| 运维 | Linux、Shell、数据库、中间件与云原生 | [Operations](Operations/README.md) |
 
-## 个人推荐教程
+## 阅读建议
 
-- [GeekHour](https://youtube.com/@geekhour_net?si=2nv5kKkzAAIBHph_)
-- [CodeCrafters](https://app.codecrafters.io/r/zealous-crocodile-405852)
+- 先通过各目录的 `README.md` 选择主题，再进入具体笔记。
+- 命令类笔记默认以 Linux 与 Bash 为主；涉及其他 Shell 或操作系统时会单独注明。
+- 涉及删除、覆盖、缩容或生产变更时，先确认目标和回滚方案。
+- 版本相关命令以笔记中标注的环境为参考，执行前仍应核对当前发行版文档。
+
+## 推荐学习资源
+
+- [GeekHour](https://youtube.com/@geekhour_net)
+- [CodeCrafters](https://app.codecrafters.io/)
+
+## 维护约定
+
+- 每篇笔记使用一个一级标题，章节按内容使用二至四级标题。
+- 命令块标明语言；输出、配置与代码分开呈现。
+- 故障笔记尽量包含现象、原因、处理步骤、验证方式和风险。
+- 待办统一记录在 [Todo.md](Todo.md)，完成后保留简短结论或链接。
 
 ## 免责声明
 
-由于本项目为本人学习与实践中积累而成,所以含有未标明出处的内容。这些内容的版权属于原作者或版权所有者。如果您认为本项目中的某些内容侵犯了您的权益，请立即与我联系，我将在收到通知后尽快移除相关内容。本项目仅用于非商业用途，如有涉及商业用途，请联系原作者或版权所有者获得许可。
+本仓库为个人学习与实践记录。部分内容可能参考公开资料但未能逐条保留出处，版权归原作者所有。如认为内容存在侵权，请通过以下方式联系并附上具体位置；确认后会尽快删除。
 
-联系方式：
-
-- 电子邮件：fonzo.s@outlook.com
-
-## 知识库结构
-
-- [AI](AI/README.md)：AI 使用与提示工程记录
-- [Development](Development/README.md)：编程语言、算法、数据库和开发工具
-- [English](English/README.md)：英语语法学习记录
-- [Mathematics](Mathematics/README.md)：数学基础与离散数学
-- [Networking](Networking/README.md)：网络协议、代理与 Web 技术
-- [Operations](Operations/README.md)：Linux、Shell、服务器、中间件和云原生运维
-- [Todo](Todo.md)：待办事项
-
-各主题目录中的 README 用于说明该目录的收录范围；具体实践记录按主题继续下沉到对应子目录。
+- 邮箱：`fonzo.s@outlook.com`

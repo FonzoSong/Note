@@ -1,29 +1,40 @@
-## 约定
+# 运维笔记
 
-仅在 `/Operations/*` 下记录运维实践。
+本目录记录 Linux、Shell、数据库、中间件、监控、容器和云原生平台的实践。重点保留可复现的命令、配置、排障路径与安全边界。
 
-## 验证环境
+## 主题入口
 
-| 项目 | 版本 |
+| 主题 | 入口 | 内容 |
+| --- | --- | --- |
+| Linux 与 Shell | [Linux](Linux/README.md)、[Shell](Shell/README.md) | 系统管理、网络、存储与脚本 |
+| 云原生 | [CloudNative](CloudNative/README.md) | 容器、Kubernetes 与零信任架构 |
+| 系统架构 | [SystemArchitecture](SystemArchitecture/README.md) | 零信任、服务通信与架构设计 |
+| 数据库 | [Databases](Databases/README.md) | MySQL 与 PostgreSQL |
+| 数据工程 | [DataEngineering](DataEngineering/README.md) | Dataphin 与数仓分层 |
+| 监控 | [Monitoring](Monitoring/README.md) | 指标、Prometheus 与 Zabbix |
+| 基础服务 | [Services](Services/README.md) | Web、缓存、消息队列和存储服务 |
+
+## 参考环境
+
+| 项目 | 参考版本 |
 | --- | --- |
-| kubernetes | v1.32.3 |
-| system OS | Red Hat Enterprise Linux 9.5 |
-| network plugin | cilium v1.17.2 |
+| Kubernetes | v1.32.3 |
+| 操作系统 | Red Hat Enterprise Linux 9.5 |
+| CNI | Cilium v1.17.2 |
 
-## 目录
+版本仅表示笔记验证环境。命令执行前仍需确认目标主机、发行版和版本是否一致。
 
-- [Linux](Linux/README.md)：Linux 基础操作、系统管理与排障
-- [Shell](Shell/)：Shell 编程
-- [CloudNative](CloudNative/README.md)：容器、Kubernetes 与零信任架构
-- [Databases](Databases/)：MySQL 与 PostgreSQL 运维
-- [DataEngineering](DataEngineering/)：Dataphin 与数仓建设
-- [Monitoring](Monitoring/)：监控体系、Prometheus 与 Zabbix
-- [Services](Services/README.md)：中间件与基础设施服务
+## 记录边界
 
-## 关于为什么不记录安装手册
+普通软件安装通常直接使用发行版包管理器，因此不重复抄录完整安装手册。以下内容会重点保留：
 
-当前各个`linux`发行版的发行商都建立了完备的包repo库；
-使用包管理器安装各种服务，命令等，都十分的方便；
-所以我认为关于安装这方面没什么可讲的；
-当然这并不意味着我不会记录由于各种问题，安装服务失败的解决方式；
-以及像`k8s`这种需要多个服务组合而成的服务的搭建部署；
+- 多组件平台的拓扑、依赖和初始化顺序；
+- 安装失败、版本冲突和网络问题的排查方式；
+- 升级、缩容、数据迁移等高风险操作；
+- 可验证配置是否生效的命令与回滚步骤。
+
+## 安全提醒
+
+- 修改磁盘、分区、网络或防火墙前，先确认目标主机和回滚路径。
+- 生产变更避免直接复制示例变量，尤其注意设备名、接口名、CIDR 和凭据。
+- 密钥、Token 与私钥不得提交到仓库；示例统一使用占位值。

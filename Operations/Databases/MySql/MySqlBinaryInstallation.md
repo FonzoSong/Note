@@ -1,11 +1,8 @@
----
-title: "二进制包安装 MySQL 七步走：从解压到改掉初始密码"
-slug: linux-binary-install-mysql
-summary: "官方预编译包省掉 configure 与 make，七步完成部署：解压、建目录、建用户、写 my.cnf、初始化、启动、改临时密码，并理清 /etc/my.cnf 为什么要删。"
-description: "以 MySQL 通用二进制 tar 包为例走通安装全流程，逐步给出可直接复制的命令。重点讲清三处易错点：初始化前必须清掉残留的 /etc/my.cnf、临时密码只能从 mysqld.log 里取、以及默认口令强度校验会拒绝简单密码。附开机自启、远程授权、8.0 与 5.7 语法差异和故障排查表。"
----
+# 使用二进制包安装 MySQL
 
-> **先搞清概念**：这里说的"二进制安装"指官方 **generic binary tarball**（预编译包，文件名形如 `mysql-5.7.xx-linux-glibc2.12-x86_64.tar.gz`）。它**不需要 `./configure` 和 `make`**，编译工作官方已经做完，你要做的只是解压、配目录、初始化数据、启动、改密码。这也是它比源码编译快得多的原因。
+这里的“二进制安装”指官方 generic binary tarball，即已经预编译好的安装包。它不需要执行 `./configure` 和 `make`，主要步骤是准备依赖、解压、创建目录和用户、配置、初始化、启动及修改初始密码。
+
+> 示例基于 MySQL 5.7 通用二进制包。不同小版本、MySQL 8.x 和发行版在参数名称、服务管理及认证插件上可能不同，执行前应核对对应官方文档。
 
 ## 〇、开工前的清理与依赖（原文未列，但必做）
 
@@ -15,7 +12,7 @@ yum remove -y mariadb mariadb-libs   # 删不掉时可用 rpm -e --nodeps mariad
 rpm -qa | grep -i mysql              # 确认没有残留的 yum 版 MySQL
 
 yum install -y libaio                # 二进制包运行依赖，缺了初始化会报错
-getenforce                           # SELinux 若为 Enforcing，排障阶段建议先设 Permissive
+getenforce                           # 先记录 SELinux 状态，排障时再评估是否临时调整
 ```
 
 ## 一、将 MySQL 解压到 `/usr/local` 目录下
@@ -114,7 +111,7 @@ cd /usr/local/mysql/bin
 
 * `--initialize` 与 `--initialize-insecure` 的区别：前者生成随机临时密码（安全，生产用）；后者 root **空密码**，仅适合本地开发测试。
 
-* `data` 目录**必须为空**才能初始化，重复初始化前要先清空：`rm -rf /usr/local/mysql/data/*`。
+* `data` 目录必须为空才能初始化。重复初始化前必须先确认里面没有需要保留的数据；`rm -rf /usr/local/mysql/data/*` 会永久删除数据库文件，只应在新建或明确废弃的实例上执行。
 
 ## 六、切换到 `support-files`，用启动脚本管理 MySQL
 
@@ -229,6 +226,6 @@ ps -ef | grep mysqld | grep -v grep
 | 初始化前目录要求？                    | `data` 必须为空，否则报错                                                    |
 | `FLUSH PRIVILEGES` 何时必须？     | 手工改 `mysql` 库系统表之后；`ALTER USER` 无需                                  |
 | 简单密码为什么改不上？                  | `validate_password` 默认策略，报 `ERROR 1819`，需强密码或降策略                    |
-| 8.0 老客户端连不上？                 | 默认 `caching_sha2_password`，改 `mysql_native_password`                |
+| 8.0 老客户端连不上？                 | 默认 `caching_sha2_password`；优先升级客户端，确需兼容时才单独调整账号插件 |
 | 怎么设开机自启？                     | `mysql.server` 拷到 `/etc/init.d/mysqld`，`chkconfig/systemctl enable` |
 | 怎么确认端口起来了？                   | `ss -lntp \| grep 3306` + `mysqladmin status`                       |

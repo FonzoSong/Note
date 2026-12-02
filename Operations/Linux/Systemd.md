@@ -1,122 +1,159 @@
-# 服务单元文件编写指南
+# systemd 服务单元
 
-## 1.什么是Systemd服务单元文件？
+systemd 是多数现代 Linux 发行版的初始化系统和服务管理器。服务单元以 `.service` 结尾，描述启动命令、依赖、运行用户和安装位置。
 
-Systemd 是现代 Linux 发行版的主要初始化系统和服务管理器。服务单元文件（Service Unit File）用于定义和管理 Systemd 服务。
+## 单元文件位置
 
-服务单元文件通常存放在：
+| 位置 | 用途 |
+| --- | --- |
+| `/usr/lib/systemd/system/` | 发行版或软件包提供的默认单元 |
+| `/etc/systemd/system/` | 管理员自定义或覆盖默认单元 |
+| `/run/systemd/system/` | 运行时临时单元 |
+| `~/.config/systemd/user/` | 用户级服务 |
 
-- **系统级**：`/etc/systemd/system/`
-- **用户级**：`~/.config/systemd/user/`
+本地修改优先使用 drop-in，而不是直接编辑软件包提供的单元：
 
-文件格式：`*.service`
+```text
+/etc/systemd/system/myapp.service.d/override.conf
+```
 
----
-
-## 2.服务单元文件的基本结构
-
-服务单元文件一般由三个主要部分组成：
-
-1. `[Unit]` —— 描述服务的元数据和依赖关系
-2. `[Service]`——配置具体的服务行为
-3. `[Install]`——定义如何启用服务
-
----
-
-## 3.示例
-
-下面是一个 Systemd 服务单元文件示例（`myapp.service`），用于管理一个名为 `myapp` 的应用：
+## 基本结构
 
 ```ini
-iniCopyEdit[Unit]
-Description=MyApp Service  # 服务描述
-After=network.target       # 依赖网络服务启动后再启动
+[Unit]
+Description=My Application
+Documentation=https://example.com/docs
+After=network-online.target
+Wants=network-online.target
 
 [Service]
-Type=simple                # 进程类型
-ExecStart=/usr/local/bin/myapp  # 启动命令
-Restart=always             # 失败时自动重启
-User=myuser                # 运行用户
-Group=mygroup              # 运行用户组
-WorkingDirectory=/opt/myapp # 工作目录
-Environment="ENV_VAR=value" # 设置环境变量
-LimitNOFILE=10240          # 限制文件描述符数量
-ExecStop=/bin/kill $MAINPID # 终止命令
+Type=simple
+User=myapp
+Group=myapp
+WorkingDirectory=/opt/myapp
+EnvironmentFile=-/etc/myapp.env
+ExecStart=/opt/myapp/bin/server
+Restart=on-failure
+RestartSec=5s
+LimitNOFILE=65535
 
 [Install]
-WantedBy=multi-user.target # 设定服务运行的目标环境
+WantedBy=multi-user.target
 ```
 
----
+## Unit
 
-## **4. 关键参数解析**
+| 参数 | 作用 |
+| --- | --- |
+| `Description` | 人类可读描述 |
+| `After` / `Before` | 仅决定启动顺序 |
+| `Requires` | 强依赖，依赖失败时自身受影响 |
+| `Wants` | 弱依赖，依赖失败不一定阻止自身 |
+| `ConditionPathExists` | 满足条件时执行 |
 
-### **[Unit] 部分**
+`After` 不表示依赖，也不保证被依赖服务一定成功；需要启动依赖时同时使用 `Wants` 或 `Requires`。
 
-| 参数           | 作用                                     |
-| -------------- | ---------------------------------------- |
-| `Description=` | 服务的简要描述                           |
-| `After=`       | 指定在某个服务或目标之后启动             |
-| `Before=`      | 指定在某个服务或目标之前启动             |
-| `Requires=`    | 依赖其他服务（必须启动，否则失败）       |
-| `Wants=`       | 推荐依赖其他服务（失败不会影响自身启动） |
+## Service
 
-### **[Service] 部分**
+### 进程类型
 
-| 参数                | 作用                                                         |
-| ------------------- | ------------------------------------------------------------ |
-| `Type=simple`       | 默认类型，直接运行 `ExecStart` 指定的进程                    |
-| `Type=forking`      | 进程以后台方式运行（如 `daemon`）                            |
-| `Type=oneshot`      | 适用于一次性任务，如初始化脚本                               |
-| `ExecStart=`        | 指定启动服务的命令                                           |
-| `ExecStop=`         | 指定停止服务的命令                                           |
-| `ExecReload=`       | 指定重新加载服务的命令                                       |
-| `Restart=`          | 失败时自动重启（`no`、`always`、`on-failure`、`on-abnormal` 等） |
-| `User=`             | 指定运行该服务的用户                                         |
-| `Group=`            | 指定运行该服务的用户组                                       |
-| `Environment=`      | 指定环境变量                                                 |
-| `WorkingDirectory=` | 指定服务运行的工作目录                                       |
+| 类型 | 适用场景 |
+| --- | --- |
+| `simple` | `ExecStart` 启动的进程保持前台运行 |
+| `exec` | 启动完成后才继续处理后续单元 |
+| `forking` | 传统守护进程自行 fork 到后台 |
+| `oneshot` | 一次性任务，执行完即退出 |
+| `notify` | 主进程通过 `sd_notify` 报告就绪 |
 
-### **[Install] 部分**
+不理解应用如何运行时，不要随意使用 `forking`。Type 配错会导致启动超时、服务状态误判或重启风暴。
 
-| 参数          | 作用                                           |
-| ------------- | ---------------------------------------------- |
-| `WantedBy=`   | 指定服务安装到的目标（如 `multi-user.target`） |
-| `RequiredBy=` | 设定被其他服务必须依赖                         |
-| `Alias=`      | 设定服务的别名                                 |
+### 关键参数
 
-------
+| 参数 | 作用 |
+| --- | --- |
+| `ExecStart` | 启动命令；可有多条，但类型和覆盖规则不同 |
+| `ExecStop` | 自定义停止动作 |
+| `ExecReload` | 自定义 reload 动作 |
+| `Restart` | `no`、`on-failure`、`on-abnormal` 等 |
+| `WorkingDirectory` | 工作目录 |
+| `EnvironmentFile` | 从文件读取环境变量；前置 `-` 表示文件可缺省 |
+| `User` / `Group` | 降权运行 |
+| `UMask` | 设置默认文件权限位 |
 
-## **5. 服务管理命令**
+命令行可按 systemd 规则拆分参数。包含空格的参数使用双引号，百分号有时间/路径等特殊含义时按文档转义。
 
-| 命令                                  | 作用                  |
-| ------------------------------------- | --------------------- |
-| `systemctl daemon-reload`             | 重新加载 Systemd 配置 |
-| `systemctl start myapp`               | 启动 `myapp` 服务     |
-| `systemctl stop myapp`                | 停止 `myapp` 服务     |
-| `systemctl restart myapp`             | 重启 `myapp` 服务     |
-| `systemctl status myapp`              | 查看 `myapp` 状态     |
-| `systemctl enable myapp`              | 设为开机自启          |
-| `systemctl disable myapp`             | 取消开机自启          |
-| `systemctl list-units --type=service` | 列出所有服务          |
+## 安全加固
 
-------
-
-## **6. 进阶功能**
-
-### **日志管理**
-
-Systemd 使用 `journalctl` 记录日志：
-
-```
-shCopyEditjournalctl -u myapp.service  # 查看 myapp 服务日志
-journalctl -xe  # 查看系统日志
+```ini
+[Service]
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/myapp
+RestrictSUIDSGID=true
 ```
 
-### **限制资源**
+这些选项会限制服务可见文件系统和权限。应用需要写入、挂载或使用特殊能力时，应逐项开放，不要为了“先跑起来”直接设置 `ProtectSystem=false` 或 `NoNewPrivileges=false`。
 
-可以使用 `LimitNOFILE=10240` 限制最大文件描述符数，或 `CPUQuota=50%` 限制 CPU 资源。
+## 资源与日志
 
-### **定时启动**
+```ini
+LimitNOFILE=65535
+CPUQuota=50%
+MemoryMax=1G
+TasksMax=256
+```
 
-结合 `systemd-timer`，可用 `myapp.timer` 代替 `cron` 进行定时任务管理。
+查看日志：
+
+```bash
+journalctl -u myapp.service -n 200 --no-pager
+journalctl -u myapp.service -f
+systemctl show myapp --property=MainPID,StatusText,ActiveState,SubState
+```
+
+## 管理流程
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl start myapp
+sudo systemctl status myapp --no-pager
+sudo systemctl enable --now myapp
+sudo systemctl disable --now myapp
+```
+
+修改单元后先运行 `systemd-analyze verify myapp.service`，再 `daemon-reload`。排障时同时检查 unit、服务日志和应用自身日志，不能只看 `active (running)`。
+
+## Timer
+
+一次性任务可用 timer 替代 cron：
+
+```ini
+# myjob.service
+[Unit]
+Description=Run backup
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/backup.sh
+```
+
+```ini
+# myjob.timer
+[Unit]
+Description=Run backup daily
+
+[Timer]
+OnCalendar=*-*-* 02:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now myjob.timer
+systemctl list-timers --all
+```

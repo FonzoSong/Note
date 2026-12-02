@@ -1,142 +1,101 @@
-# Python `uv` 工具快速入门手册
+# Python 虚拟环境与 uv
 
-`uv` 是一个用 Rust 编写的极快 Python 包管理器和解析器，旨在替代 `pip` 和 `pip-tools` 的工作流，同时也可替代 `virtualenv`。以下是快速入门指南：
+`uv` 是 Rust 实现的 Python 包与项目管理工具，可创建虚拟环境、解析依赖、维护锁文件并运行命令。
 
-## 安装 `uv`
+## 安装
+
+推荐独立安装，避免把 `uv` 混入项目依赖：
 
 ```bash
-# 使用 pip 安装
-pip install uv
-
-# 或者通过官方脚本安装 (Linux/macOS)
 curl -LsSf https://astral.sh/uv/install.sh | sh
+uv --version
 ```
 
-## 基本命令
+也可以使用 `pipx install uv`，或参考官方文档安装。脚本安装前应确认来源、校验方式和目标用户。
 
-### 1. 创建虚拟环境
+## 新项目工作流
 
 ```bash
-# 创建名为 .venv 的虚拟环境
+uv init demo-project
+cd demo-project
+uv add requests
+uv run python main.py
+```
+
+常用命令：
+
+| 命令 | 作用 |
+| --- | --- |
+| `uv init` | 初始化项目 |
+| `uv add <pkg>` | 添加依赖并更新 `pyproject.toml` 与锁文件 |
+| `uv add --dev <pkg>` | 添加开发依赖 |
+| `uv remove <pkg>` | 移除依赖 |
+| `uv lock` | 解析并写入 `uv.lock` |
+| `uv sync` | 按锁文件创建或同步 `.venv` |
+| `uv run <cmd>` | 在项目环境中运行命令 |
+| `uv export` | 导出兼容工具链使用的依赖文件 |
+
+## 兼容 requirements.txt 的工作流
+
+```bash
 uv venv
-```
-
-### 2. 激活虚拟环境
-
-```bash
-# Linux/macOS
 source .venv/bin/activate
-
-# Windows
-.\.venv\Scripts\activate
-```
-
-### 3. 安装包
-
-```bash
-# 安装单个包
-uv pip install pandas
-
-# 安装多个包
-uv pip install numpy matplotlib
-
-# 从 requirements.txt 安装
 uv pip install -r requirements.txt
+uv pip freeze
 ```
 
-### 4. 生成锁文件
+有 `pyproject.toml` 的新项目优先使用 `uv add`、`uv lock` 和 `uv sync`，不要手工把 `pip freeze` 的结果当作唯一依赖源。
+
+## 指定 Python 版本
 
 ```bash
-# 生成 requirements.txt
-uv pip compile requirements.in -o requirements.txt
-
-# 生成跨平台兼容的锁文件
-uv pip compile requirements.in --output-file requirements.lock
+uv python install 3.12
+uv venv --python 3.12
+uv sync --python 3.12
 ```
 
-### 5. 使用锁文件安装
+项目长期使用的 Python 版本应写入项目配置或版本管理文件。升级 Python 后重新创建环境、更新锁文件并运行完整测试。
+
+## 锁文件与跨平台
+
+`uv.lock` 记录完整解析结果。它应随项目提交，确保不同机器安装一致的依赖集合。
+
+当项目依赖平台特定包时，锁文件可能包含多个平台的条件依赖。不要手工编辑锁文件；应修改 `pyproject.toml`，再执行 `uv lock`。
+
+生成兼容性文件：
 
 ```bash
-uv pip sync requirements.lock
+uv export --format requirements-txt --output-file requirements.txt
+uv pip compile requirements.in --python-version 3.12 -o requirements.txt
 ```
 
-### 6. 导出环境配置
+## 缓存与环境管理
 
 ```bash
-# 导出当前环境所有包
-uv pip freeze > requirements.txt
-```
-
-### 7. 卸载包
-
-```bash
-uv pip uninstall package-name
-```
-
-## 高级功能
-
-### 快速依赖解析
-
-```bash
-# 快速解析并安装（无需生成中间文件）
-uv pip install "fastapi[all]"
-```
-
-### 兼容性选项
-
-```bash
-# 指定 Python 版本
-uv venv --python 3.11
-
-# 生成与特定系统兼容的锁文件
-uv pip compile requirements.in --python-version 3.10 --platform linux
-```
-
-### 缓存管理
-
-```bash
-# 显示缓存信息
 uv cache dir
-uv cache info
-
-# 清理缓存
+uv cache size
 uv cache clean
 ```
 
-## 工作流示例
-
-### 标准工作流
+清理缓存可能迫使后续安装重新下载，但不会删除已提交的锁文件。排查依赖问题时可以删除并重建 `.venv`：
 
 ```bash
-# 1. 创建环境
-uv venv
-
-# 2. 激活环境
-source .venv/bin/activate
-
-# 3. 安装基础包
-uv pip install pandas numpy
-
-# 4. 导出初始配置
-uv pip freeze > requirements.in
-
-# 5. 生成锁文件
-uv pip compile requirements.in -o requirements.lock
-
-# 6. 在其他机器上同步
-uv pip sync requirements.lock
+rm -rf .venv
+uv sync
 ```
 
-### 替代 `pip-tools`
+`rm -rf .venv` 只应指向当前项目的虚拟环境目录，执行前先用 `pwd` 确认位置。
 
-```bash
-# 更新依赖
-uv pip compile --upgrade requirements.in -o requirements.lock
+## 国内镜像
 
-# 预览更新
-uv pip compile --upgrade requirements.in --dry-run
-```
+镜像配置应通过 `UV_DEFAULT_INDEX` 或 `pip.index-url` 明确设置，并结合组织安全策略校验。不要提交带私服凭据的 URL。
 
-### 配置使用清华源
+## 常见问题
 
-[快速设置 uv 默认源为国内镜像 | uv 中文文档](https://uv.oaix.tech/blog/2025/06/17/quickly-set-uv-package-index-is-china-mirror/)
+| 问题 | 处理 |
+| --- | --- |
+| 命令找不到 Python | 执行 `uv python install <version>` |
+| 依赖已安装但解释器不存在 | 执行 `uv sync` 重建环境 |
+| 锁文件冲突 | 修改依赖声明后重新 `uv lock` |
+| 网络或证书错误 | 检查代理、CA、index URL 和镜像状态 |
+| 虚拟环境未激活 | 优先使用 `uv run`，或重新 source 激活脚本 |

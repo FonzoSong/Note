@@ -1,3 +1,17 @@
-# Development Tools
+# 开发工具
 
-开发工具使用与故障排查记录，当前包含 Git 和 VS Code。
+记录 Git、编辑器、虚拟化工具及其常见故障的恢复方法。
+
+## 文档
+
+| 工具 | 文档 | 内容 |
+| --- | --- | --- |
+| Git | [Git](Git/README.md) | 基础命令、常见错误与面试场景 |
+| VS Code | [VS Code](VsCode/README.md) | 编辑器配置与换行符 |
+| Boxes | [Boxes](Boxes/README.md) | Windows 11 虚拟机 TPM 配置 |
+
+## 原则
+
+- 执行 `reset --hard`、强制推送或覆盖远程分支前，先保存当前提交并确认目标。
+- 工具配置应尽量纳入版本控制；凭据和私钥不得写入仓库。
+- 排障笔记记录命令所在目录、操作系统和错误原文。

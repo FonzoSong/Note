@@ -4,13 +4,12 @@
 
 示例统一命名：VG=`vg0`、卷=`lv_data`、精简池=`pool0`、磁盘=`/dev/sdb`。
 
----
 
-# 第一部分　传统 LVM（thick / linear）
+## 第一部分　传统 LVM（thick / linear）
 
 传统逻辑卷在创建时立即从卷组划走等量物理空间（PE，默认 4MiB），空间预分配、不可超分。层次结构为 **磁盘 → PV → VG → LV → 文件系统**。
 
-## 1.1 命令总览
+### 1.1 命令总览
 
 | 命令 | 作用 |
 | --- | --- |
@@ -30,7 +29,7 @@
 | `pvmove` | 迁移 extent |
 | `lvremove` / `vgreduce` / `pvremove` / `vgremove` | 删除 |
 
-## 1.2 pvcreate
+### 1.2 pvcreate
 
 ```bash
 pvcreate /dev/sdb                    # 整盘
@@ -48,7 +47,7 @@ pvcreate --metadatasize 250k /dev/sdb
 | `--metadatacopies 0\|1\|2` | 元数据副本数 |
 | `-t` / `--test` | 演练模式 |
 
-## 1.3 vgcreate
+### 1.3 vgcreate
 
 ```bash
 vgcreate vg0 /dev/sdb /dev/sdc
@@ -63,7 +62,7 @@ vgcreate -s 4M -p 10 -l 20 vg0 /dev/sdb
 | `-l <n>` | VG 内最多 LV 数 |
 | `-A y\|n` | 是否自动备份元数据 |
 
-## 1.4 vgextend / pvresize / pvmove / vgreduce
+### 1.4 vgextend / pvresize / pvmove / vgreduce
 
 ```bash
 # 加盘扩 VG
@@ -89,7 +88,7 @@ vgreduce vg0 /dev/sdb
 | `vgreduce VG PV` | 从 VG 移除 PV（需该 PV 已无数据） |
 | `vgreduce --removemissing VG` | 清除已损坏/掉线的 PV 记录 |
 
-## 1.5 lvcreate —— 创建传统逻辑卷
+### 1.5 lvcreate —— 创建传统逻辑卷
 
 ```bash
 lvcreate -L 100G -n lv_data vg0                 # 固定大小
@@ -120,11 +119,11 @@ lvcreate -L 100G -n lv_data -an vg0             # 创建后不激活
 
 空间不足时的报错（传统模式不能超分）：
 
-```
+```text
 Insufficient free space: 25600 extents needed, 15359 free
 ```
 
-## 1.6 格式化与挂载
+### 1.6 格式化与挂载
 
 ```bash
 mkfs.xfs /dev/vg0/lv_data
@@ -146,7 +145,7 @@ mount -a
 | `nofail` | 设备缺失时不阻塞开机 |
 | `ro,nouuid` | 挂载快照时用（XFS 快照 UUID 与原卷相同，必须加 `nouuid`） |
 
-## 1.7 lvextend —— 扩容
+### 1.7 lvextend —— 扩容
 
 ```bash
 # 一键：扩 LV 同时扩文件系统（推荐）
@@ -179,7 +178,7 @@ lvextend -t -L +50G /dev/vg0/lv_data
 
 扩容四层顺序（缺一不可）：**PV → VG → LV → 文件系统**。`df` 看不到新空间，一定是漏了最后一步。
 
-## 1.8 lvreduce / lvresize —— 缩容（仅 ext4）
+### 1.8 lvreduce / lvresize —— 缩容（仅 ext4）
 
 ```bash
 umount /data
@@ -201,7 +200,7 @@ lvresize -r -L 80G /dev/vg0/lv_data
 
 > ⚠️ XFS 不支持缩容，只能备份后重建。顺序颠倒（先缩 LV）会直接损坏数据。
 
-## 1.9 lvcreate -s —— 传统快照（COW）
+### 1.9 lvcreate -s —— 传统快照（COW）
 
 ```bash
 lvcreate -L 20G -s -n lv_data_snap /dev/vg0/lv_data
@@ -224,7 +223,7 @@ lvremove -y /dev/vg0/lv_data_snap                  # 只删快照，不回滚
 
 `lvconvert --merge` 的参数：`--mergethin`（精简快照专用）· `--merge`（通用）· 合并要求原卷与快照均处于未激活状态。
 
-## 1.10 lvchange / vgchange
+### 1.10 lvchange / vgchange
 
 ```bash
 lvchange -ay vg0/lv_data
@@ -244,7 +243,7 @@ lvchange --persistent y -M y -m 253 -M 5 /dev/vg0/lv_data
 | `--addtag <tag>` / `--deltag <tag>` | 打标签 |
 | `-P` | 部分激活（PV 缺失时用） |
 
-## 1.11 查看命令
+### 1.11 查看命令
 
 ```bash
 pvs;  vgs;  lvs
@@ -268,7 +267,7 @@ findmnt -T /data -o TARGET,SOURCE,FSTYPE
 
 常用字段：`pv_name pv_size pv_free vg_name vg_size vg_free vg_extent_size lv_name lv_size segtype lv_attr lv_path devices origin snap_percent copy_percent`
 
-## 1.12 删除
+### 1.12 删除
 
 ```bash
 umount /data
@@ -290,7 +289,7 @@ vgremove -y vg0                     # 要求 VG 内已无 LV
 | `vgremove -y VG` | 删卷组 |
 | `pvremove -ff PV` | 强制抹标签 |
 
-## 1.13 传统 LVM 完整流程
+### 1.13 传统 LVM 完整流程
 
 ```bash
 # ── 创建 ──
@@ -337,9 +336,8 @@ vgremove -y vg0
 pvremove /dev/sdb /dev/sdc
 ```
 
----
 
-# 第二部分　精简 LVM（thin provisioning）
+## 第二部分　精简 LVM（thin provisioning）
 
 精简 LVM 先建一个**精简池**（thin pool）作为物理空间容器，再从池中切出**精简卷**（thin LV）。精简卷的大小只是虚拟声明，物理块在首次写入时按 chunk 粒度分配，因此可以超分。
 
@@ -355,7 +353,7 @@ pvremove /dev/sdb /dev/sdc
 lvs -a -o lv_name,lv_size,segtype,data_percent,metadata_percent,chunksize vg0
 ```
 
-```
+```text
   LV               LSize   Type      Data%  Meta%  Chunk
   pool0            100.00g thin-pool  0.00   0.36   64.00k
   [pool0_tdata]    100.00g linear
@@ -363,7 +361,7 @@ lvs -a -o lv_name,lv_size,segtype,data_percent,metadata_percent,chunksize vg0
   [lvol0_pmspare]    1.00g linear
 ```
 
-## 2.1 命令总览
+### 2.1 命令总览
 
 | 命令 | 作用 |
 | --- | --- |
@@ -382,7 +380,7 @@ lvs -a -o lv_name,lv_size,segtype,data_percent,metadata_percent,chunksize vg0
 | `lvs -o data_percent,metadata_percent` | 池占用监控 |
 | `lvremove` | 删精简卷 / 删池 |
 
-## 2.2 lvcreate --thinpool —— 创建精简池
+### 2.2 lvcreate --thinpool —— 创建精简池
 
 ```bash
 # 常规：一步创建
@@ -402,7 +400,7 @@ lvcreate -L 200G --thinpool pool0 \
          vg0
 ```
 
-```
+```text
   Thin pool volume with chunk size 64.00 KiB can address at most 15.88 TiB of data.
   Logical volume "pool0" created.
 ```
@@ -422,7 +420,7 @@ lvcreate -L 200G --thinpool pool0 \
 | `-i` / `-I` | 数据区条带化 |
 | `-l <n>%FREE` | 按 VG 剩余百分比建池 |
 
-## 2.3 lvconvert —— 组合或转换精简池
+### 2.3 lvconvert —— 组合或转换精简池
 
 **data 与 metadata 分离创建（生产推荐，可分别做 RAID 或放不同盘）**
 
@@ -432,7 +430,7 @@ lvcreate -L 2G   -n pool0_meta vg0 /dev/sdc
 lvconvert --type thin-pool --poolmetadata vg0/pool0_meta vg0/pool0_data
 ```
 
-```
+```text
   WARNING: Converting vg0/pool0_data and vg0/pool0_meta to thin pool's data and metadata volumes with metadata wiping.
   THIS WILL DESTROY CONTENT OF LOGICAL VOLUME (filesystem etc.)
 Do you really want to convert vg0/pool0_data and vg0/pool0_meta? [y/n]: y
@@ -471,7 +469,7 @@ lvconvert --type thin-pool vg0/data
 
 > 合并后池名沿用数据区 LV 的名字。
 
-## 2.4 lvcreate -V --thin —— 创建精简卷
+### 2.4 lvcreate -V --thin —— 创建精简卷
 
 ```bash
 lvcreate -V 200G --thin -n lv_data vg0/pool0
@@ -503,7 +501,7 @@ lvcreate -y -V 100G --thin -n vm03 vg0/pool0
 
 超分时的告警回显：
 
-```
+```text
 WARNING: Sum of all thin volume sizes (300.00 GiB) exceeds the size of thin pool vg0/pool0 and the size of whole volume group (100.00 GiB).
 WARNING: You have not turned on protection against thin pools running out of space.
 WARNING: Set activation/thin_pool_autoextend_threshold below 100 to trigger automatic extension of thin pools before they get full.
@@ -516,7 +514,7 @@ WARNING: Set activation/thin_pool_autoextend_threshold below 100 to trigger auto
 lvcreate --type thin -L 100G -V 5GiB --thinpool pool0 -n thin1 vg0
 ```
 
-### -T 的三种形态（最易混淆处）
+#### -T 的三种形态（最易混淆处）
 
 `-T` 既能建池也能建卷，**取决于搭配 `-L` 还是 `-V`**：
 
@@ -528,7 +526,7 @@ lvcreate --type thin -L 100G -V 5GiB --thinpool pool0 -n thin1 vg0
 
 > `--thin` 是不带参数的开关，`-T` 带参数——手册中是两个不同定义。LXC 默认存储用的就是 `lvcreate -T vg0/lxcfpool -V 5GiB -n thin1` 这种形式。
 
-## 2.5 格式化与挂载使用
+### 2.5 格式化与挂载使用
 
 精简卷创建完成后，上层用法与传统 LV **完全一致**：
 
@@ -547,7 +545,7 @@ lvchange -ay vg0/pool0
 vgchange -ay vg0
 ```
 
-## 2.6 lvextend —— 精简扩容（三个对象别搞混）
+### 2.6 lvextend —— 精简扩容（三个对象别搞混）
 
 | 扩容对象 | 命令 | 是否消耗 VG 物理空间 |
 | --- | --- | --- |
@@ -588,7 +586,7 @@ lvextend --use-policies vg0/pool0
 
 > 扩池的前提是 VG 有空闲 PE，不足时先 `pvcreate` + `vgextend` 或 `pvresize`。所以**建池时不要把 VG 空间用尽**，留 20% 以上给自动扩容。
 
-## 2.7 精简池自动扩容
+### 2.7 精简池自动扩容
 
 ```bash
 # /etc/lvm/lvm.conf  →  activation 段
@@ -602,7 +600,7 @@ systemctl enable --now lvm2-monitor
 systemctl status lvm2-monitor
 ```
 
-## 2.8 lvcreate -s —— 精简快照
+### 2.8 lvcreate -s —— 精简快照
 
 精简快照**不需要 `-L`**，与原卷共享同一个池，只记录差异块；支持快照的快照。
 
@@ -639,7 +637,7 @@ lvcreate --type thin --thinpool pool0 -s -n ext_snap vg0/lv_thick
 | `--setactivationskip y\|n`（lvchange） | 设置/取消激活跳过属性 |
 | `-K` / `--ignoreactivationskip`（lvchange） | 忽略激活跳过属性 |
 
-## 2.9 lvchange —— 精简专属属性
+### 2.9 lvchange —— 精简专属属性
 
 ```bash
 lvchange --discards passdown vg0/pool0     # 开启 TRIM 透传
@@ -657,7 +655,7 @@ lvchange --monitor y vg0/pool0             # 交给 dmeventd 监控
 | `-K` | 激活时忽略跳过属性 |
 | `--monitor y\|n` | 是否注册 dmeventd 监控 |
 
-## 2.10 空间回收（discard / fstrim）
+### 2.10 空间回收（discard / fstrim）
 
 ```bash
 # 池启用透传
@@ -670,13 +668,13 @@ mount -o discard /dev/vg0/lv_data /data
 fstrim -v /data
 ```
 
-```
+```text
 /data: 12.3 GiB (13212057600 bytes) trimmed
 ```
 
 > 缩小精简卷的虚拟大小、或删除精简卷后，物理块**不一定立即回池**，需要 `fstrim` 或等待 LVM 回收。
 
-## 2.11 缩精简卷
+### 2.11 缩精简卷
 
 ```bash
 # ext4：先缩文件系统再缩 LV，之后 fstrim 把空间还给池
@@ -690,7 +688,7 @@ fstrim -v /data
 
 XFS 不支持缩容。
 
-## 2.12 监控与池满应急
+### 2.12 监控与池满应急
 
 ```bash
 # 池占用（必须同时看两个百分比）
@@ -711,7 +709,7 @@ lvchange --errorwhenfull y vg0/pool0     # 改回
 | `data_percent` | ≥70% 自动扩；≥80% 人工介入 | `lvextend -L` 扩池，或清数据 + `fstrim` |
 | `metadata_percent` | ≥80% 立即处理 | `lvextend --poolmetadatasize` |
 
-## 2.13 删除
+### 2.13 删除
 
 ```bash
 # 删单个精简卷（不影响池和其他卷）
@@ -731,7 +729,7 @@ vgremove -y vg0
 pvremove /dev/sdb /dev/sdc
 ```
 
-## 2.14 精简 LVM 完整流程
+### 2.14 精简 LVM 完整流程
 
 ```bash
 # ── 创建 ──
@@ -798,11 +796,10 @@ vgremove -y vg0
 pvremove /dev/sdb /dev/sdc
 ```
 
----
 
-# 第三部分　传统 LVM 与精简 LVM 对比
+## 第三部分　传统 LVM 与精简 LVM 对比
 
-## 3.1 模型对比
+### 3.1 模型对比
 
 | 维度 | 传统 LVM | 精简 LVM |
 | --- | --- | --- |
@@ -819,7 +816,7 @@ pvremove /dev/sdb /dev/sdc
 | 运维复杂度 | 低 | 中，须持续监控 Data% / Meta% |
 | 典型场景 | 数据库、根分区、要求确定性的业务 | KVM/Proxmox 虚拟化、LXC 容器、多租户、VDI、开发测试 |
 
-## 3.2 命令对比
+### 3.2 命令对比
 
 | 操作 | 传统 LVM | 精简 LVM |
 | --- | --- | --- |
@@ -846,7 +843,7 @@ pvremove /dev/sdb /dev/sdc
 | 删池 | 无此概念 | `lvremove vg0/pool0`（**级联删全部子卷**） |
 | 查看隐藏卷 | `lvs -a`（一般无内容） | `lvs -a` 可见 `_tdata`/`_tmeta`/`_pmspare` |
 
-## 3.3 关键参数对比
+### 3.3 关键参数对比
 
 | 参数 | 所属命令 | 传统 | 精简 |
 | --- | --- | --- | --- |
@@ -867,7 +864,7 @@ pvremove /dev/sdb /dev/sdc
 | `-K` / `--setactivationskip` | `lvchange` | 不适用 | 精简快照激活控制 |
 | `-r` | `lvextend` / `lvresize` | 通用 | 通用 |
 
-## 3.4 选型建议
+### 3.4 选型建议
 
 **用传统 LVM**：磁盘数量有限、跑数据库、根分区、对性能和容量确定性要求高、不想引入额外监控的场景。
 
@@ -875,7 +872,7 @@ pvremove /dev/sdb /dev/sdc
 
 **混用**：同一 VG 内可并存——数据库走传统卷保证确定性，虚拟机走精简池提高利用率。
 
-## 3.5 通用注意事项
+### 3.5 通用注意事项
 
 - `pvcreate` 会覆盖磁盘签名，执行前用 `lsblk -f` + `blkid` + `wipefs -n` 三重确认目标盘空闲
 - 删卷后必须同步清理 `/etc/fstab`，否则下次开机进应急模式

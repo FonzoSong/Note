@@ -1,118 +1,126 @@
-## How to install k8s
+# 使用 kubeadm 安装 Kubernetes
 
-### 1. 添加Host解析
+本笔记记录 RHEL 系节点使用 `kubeadm`、containerd 和 Cilium 安装 Kubernetes 的基本流程。示例版本为 Kubernetes v1.32、Cilium v1.17.2，实际执行前应核对官方支持矩阵。
+
+## 前提条件
+
+- 至少一台控制平面节点，工作节点数量和资源按业务规划。
+- 所有节点主机名、时间同步、DNS 和节点间网络正常。
+- 节点可以使用包仓库和容器镜像仓库。
+- 已确认防火墙、SELinux、代理和磁盘布局的变更策略。
+
+## 1. 配置主机名解析
+
+在每个节点配置一致的主机名映射：
 
 ```bash
-echo 127.0.0.1  $(hostname) | sudo  tee -a  /etc/hosts 1>> /dev/null
+echo "192.168.10.10 k8s-cp01" | sudo tee -a /etc/hosts
+echo "192.168.10.11 k8s-worker01" | sudo tee -a /etc/hosts
 ```
 
----
+使用 `getent hosts k8s-cp01 k8s-worker01` 验证，不要用可能产生重复记录的 `127.0.0.1 $(hostname)` 覆盖节点解析。
 
-### 2. 安装containerd
+## 2. 安装 containerd
 
 ```bash
-sudo dnf config-manager --add-repo https://download.docker.com/linux/rhel/docker-ce.repo
-sudo dnf update -y && sudo dnf install -y containerd.io
+sudo dnf install -y dnf-plugins-core
+sudo dnf config-manager --add-repo \
+  https://download.docker.com/linux/rhel/docker-ce.repo
+sudo dnf install -y containerd.io
 ```
 
----
+生成配置：
 
-### 3. 配置`systemd` cgroup驱动
+```bash
+sudo mkdir -p /etc/containerd
+containerd config default | sudo tee /etc/containerd/config.toml >/dev/null
+```
 
-````bash
-containerd config default | sudo tee /etc/containerd/config.toml 1>> /dev/null
-````
+启用 systemd cgroup 驱动：
 
-**更改配置文件：**
-结合 runc 使用 systemd cgroup 驱动，在 /etc/containerd/config.toml 中设置：
-
-````ini
+```toml
 [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runc]
   [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runc.options]
-    SystemdCgroup = true ## 原本是false
-````
-
-### 3. 开启端口转发
-
-```bash
-cat <<EOF | sudo tee /etc/sysctl.d/k8s.conf
-net.ipv4.ip_forward = 1
-EOF
-
-# 应用 sysctl 参数而不重新启动
-sudo sysctl --system 1>> /dev/null
+    SystemdCgroup = true
 ```
 
----
-
-### 4. 配置conatinerd代理
-
-```bash
-sudo mkdir -p /etc/systemd/system/containerd.service.d/
-cat << EOF | sudo tee /etc/systemd/system/containerd.service.d/http-proxy.conf
-[Service]
-Environment="HTTP_PROXY=http://ip:port"
-Environment="HTTPS_PROXY=http://ip:port"
-Environment="NO_PROXY=localhost,127.0.0.1,.yourdomain.com"
-EOF
-```
-
-**启动containerd**
+启动并验证：
 
 ```bash
 sudo systemctl enable --now containerd
+sudo systemctl status containerd --no-pager
+sudo crictl info
+```
+
+## 3. 配置内核转发
+
+```bash
+sudo tee /etc/modules-load.d/k8s.conf >/dev/null <<'EOF'
+overlay
+br_netfilter
+EOF
+
+sudo modprobe overlay
+sudo modprobe br_netfilter
+
+sudo tee /etc/sysctl.d/k8s.conf >/dev/null <<'EOF'
+net.bridge.bridge-nf-call-iptables = 1
+net.bridge.bridge-nf-call-ip6tables = 1
+net.ipv4.ip_forward = 1
+EOF
+
+sudo sysctl --system
+sysctl net.ipv4.ip_forward
+```
+
+## 4. 配置 containerd 代理
+
+镜像拉取需要代理时，创建 systemd drop-in：
+
+```bash
+sudo mkdir -p /etc/systemd/system/containerd.service.d
+sudo tee /etc/systemd/system/containerd.service.d/http-proxy.conf >/dev/null <<'EOF'
+[Service]
+Environment="HTTP_PROXY=http://proxy.example.com:8080"
+Environment="HTTPS_PROXY=http://proxy.example.com:8080"
+Environment="NO_PROXY=localhost,127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,.cluster.local"
+EOF
+
+sudo systemctl daemon-reload
 sudo systemctl restart containerd
 ```
 
----
+不要把真实代理账号密码提交到仓库。
 
-### 5. 关闭selinux
+## 5. SELinux 与防火墙
+
+不要直接把 SELinux 永久设为 permissive 作为默认方案。先在 enforcing 模式验证 containerd、kubelet、CNI 和卷挂载；仅当确认兼容性问题时才临时切换：
 
 ```bash
+getenforce
 sudo setenforce 0
-sudo sed -i 's/^SELINUX=enforcing$/SELINUX=permissive/' /etc/selinux/config
 ```
 
----
+该命令在重启后失效。是否永久修改应由安全策略决定，并记录原因。
 
-### 6. 开放防火墙
+防火墙策略取决于 CNI 模式、kube-proxy 是否存在、Pod/Service CIDR 与云网络。至少需要允许：
 
-**master：**
+| 端口 | 协议 | 用途 |
+| --- | --- | --- |
+| 6443 | TCP | Kubernetes API |
+| 2379-2380 | TCP | etcd |
+| 10250 | TCP | kubelet API |
+| 10257 | TCP | controller-manager（如开放） |
+| 10259 | TCP | scheduler（如开放） |
+| 8472 | UDP | Cilium VXLAN（若使用 VXLAN） |
+| 4240 | TCP | Cilium health endpoint |
 
-```bash
-# 开放 Kubernetes API 服务器端口
-sudo firewall-cmd --add-port=6443/tcp --permanent
-# 开放 etcd 服务器客户端 API 端口
-sudo firewall-cmd --add-port=2379-2380/tcp --permanent
-# 开放 kubelet API 端口
-sudo firewall-cmd --add-port=10250/tcp --permanent
-# 开放 kube-scheduler 端口
-sudo firewall-cmd --add-port=10259/tcp --permanent
-# 开放 kube-controller-manager 端口
-sudo firewall-cmd --add-port=10257/tcp --permanent
-# 应用更改
-sudo firewall-cmd --reload
-```
+更安全的做法是只允许集群节点网段访问控制平面和 CNI 端口，而不是向公网开放。具体端口以所用 Kubernetes 与 CNI 版本文档为准。
 
-**work：**
+## 6. 安装 kubeadm、kubelet 与 kubectl
 
 ```bash
-# 开放 kubelet API 端口
-sudo firewall-cmd --add-port=10250/tcp --permanent
-
-# 开放 NodePort Services 端口范围
-sudo firewall-cmd --add-port=30000-32767/tcp --permanent
-
-# 应用更改
-sudo firewall-cmd --reload
-```
-
----
-
-### 7. 安装kubelet、kubeadm、kubectl
-
-```bash
-cat <<EOF | sudo tee /etc/yum.repos.d/kubernetes.repo
+sudo tee /etc/yum.repos.d/kubernetes.repo >/dev/null <<'EOF'
 [kubernetes]
 name=Kubernetes
 baseurl=https://pkgs.k8s.io/core:/stable:/v1.32/rpm/
@@ -121,126 +129,95 @@ gpgcheck=1
 gpgkey=https://pkgs.k8s.io/core:/stable:/v1.32/rpm/repodata/repomd.xml.key
 exclude=kubelet kubeadm kubectl cri-tools kubernetes-cni
 EOF
-sudo yum install -y kubelet kubeadm kubectl --disableexcludes=kubernetes
-sudo systemctl enable kubelet --now
+
+sudo dnf install -y kubelet kubeadm kubectl cri-tools --disableexcludes=kubernetes
+sudo systemctl enable --now kubelet
 ```
 
----
+## 7. 初始化控制平面
 
-### 8. 创建控制平面
-
-```bash
-sudo kubeadm config images pull
-sudo kubeadm init --config=kubeadm-config.yaml
-```
-
-**kubeadm-config.yaml：**
+创建配置：
 
 ```yaml
-apiVersion: kubeadm.k8s.io/v1beta3
+apiVersion: kubeadm.k8s.io/v1beta4
 kind: InitConfiguration
 nodeRegistration:
-  kubeletExtraArgs: {}
+  criSocket: unix:///run/containerd/containerd.sock
 skipPhases:
   - addon/kube-proxy
 ---
-apiVersion: kubeadm.k8s.io/v1beta3
+apiVersion: kubeadm.k8s.io/v1beta4
 kind: ClusterConfiguration
-controllerManager:
-  extraArgs:
-    allocate-node-cidrs: "true"
-    cluster-cidr: "172.168.0.0/16"
+networking:
+  serviceSubnet: 10.96.0.0/12
+  podSubnet: 172.168.0.0/16
 ```
 
----
-
-### 9.配置kubectl自动补全
+预拉镜像并初始化：
 
 ```bash
-sudo dnf install -y bash-completion
-source /usr/share/bash-completion/bash_completion
-kubectl completion bash | sudo tee /etc/bash_completion.d/kubectl > /dev/null
-sudo chmod a+r /etc/bash_completion.d/kubectl
-source ~/.bashrc
+sudo kubeadm config print init-defaults > kubeadm-config.yaml
+# 根据本笔记示例修改 kubeadm-config.yaml
+sudo kubeadm config images pull --config kubeadm-config.yaml
+sudo kubeadm init --config kubeadm-config.yaml
 ```
 
----
-
-## cilium Network
-
-### 1. 开放防火墙端口
-
-**Master：**
+配置普通用户 kubectl：
 
 ```bash
-# 开放 etcd 端口 (TCP 2379-2380)
-sudo firewall-cmd --permanent --zone=public --add-port=2379-2380/tcp
-
-# 开放 VXLAN overlay 端口 (UDP 8472)
-sudo firewall-cmd --permanent --zone=public --add-port=8472/udp
-
-# 开放健康检查端口 (TCP 4240)
-sudo firewall-cmd --permanent --zone=public --add-port=4240/tcp
-
-# 允许 ICMP 健康检查 (Type 8, Echo Request)
-sudo firewall-cmd --permanent --zone=public --add-icmp-block-inversion
-
-# 重新加载防火墙
-sudo firewall-cmd --reload
+mkdir -p "$HOME/.kube"
+sudo cp /etc/kubernetes/admin.conf "$HOME/.kube/config"
+sudo chown "$(id -u):$(id -g)" "$HOME/.kube/config"
+chmod 600 "$HOME/.kube/config"
+kubectl get nodes -o wide
 ```
 
-**Work：**
+## 8. 安装 Cilium
 
-```bash
-# 开放 VXLAN overlay 端口 (UDP 8472)
-sudo firewall-cmd --permanent --zone=public --add-port=8472/udp
-
-# 开放健康检查端口 (TCP 4240)
-sudo firewall-cmd --permanent --zone=public --add-port=4240/tcp
-
-# 允许 ICMP 健康检查 (Type 8, Echo Request)
-sudo firewall-cmd --permanent --zone=public --add-icmp-block-inversion
-
-# 开放出口到 Master 的 etcd 端口 (TCP 2379-2380)
-sudo firewall-cmd --permanent --zone=public --add-port=2379-2380/tcp
-
-# 重新加载防火墙
-sudo firewall-cmd --reload
-```
-
-### 2. Install the Cilium CLI
-
-```bash
-CILIUM_CLI_VERSION=$(curl -s https://raw.githubusercontent.com/cilium/cilium-cli/main/stable.txt)
-CLI_ARCH=amd64
-if [ "$(uname -m)" = "aarch64" ]; then CLI_ARCH=arm64; fi
-curl -L --fail --remote-name-all https://github.com/cilium/cilium-cli/releases/download/${CILIUM_CLI_VERSION}/cilium-linux-${CLI_ARCH}.tar.gz{,.sha256sum}
-sha256sum --check cilium-linux-${CLI_ARCH}.tar.gz.sha256sum
-sudo tar xzvfC cilium-linux-${CLI_ARCH}.tar.gz /usr/local/bin
-rm cilium-linux-${CLI_ARCH}.tar.gz{,.sha256sum}
-```
-
-### 3. Install Cilium
+根据版本和网络模式使用 Cilium 官方安装命令行或 Helm。CLI 示例：
 
 ```bash
 cilium install --version 1.17.2
-```
-
-### 4. Validate
-
-```bash
 cilium status --wait
 cilium connectivity test
 ```
 
-### 5. 获取join命令（控制平面节点执行）
+如果已通过 `skipPhases` 禁用 kube-proxy，应使用与当前 Cilium 版本匹配的 kube-proxy replacement 配置。
+
+## 9. 加入工作节点
+
+在控制平面生成 join 命令：
 
 ```bash
-echo "sudo kubeadm join $(sudo grep 'server:' /etc/kubernetes/admin.conf | awk '{print $2}' | cut -d/ -f3) --token $(sudo kubeadm token create --print-join-command 2>/dev/null | awk '{print $5}') --discovery-token-ca-cert-hash sha256:$(sudo openssl x509 -pubkey -in /etc/kubernetes/pki/ca.crt | sudo openssl rsa -pubin -outform der 2>/dev/null | sha256sum | awk '{print $1}')"
+kubeadm token create --print-join-command
 ```
 
-### 6. 添加Node（工作节点执行）
+在工作节点以 `sudo` 执行输出的完整命令。不要手工拼接 token、API Server 地址和 CA 哈希，以免遗漏参数或复制错误。
+
+验证：
 
 ```bash
-kubeadm join ApiServer:Port --token Token <control-plane-host>:<control-plane-port>   --discovery-token-ca-cert-hash sha256:Hash
+kubectl get nodes -o wide
+kubectl get pods -A
+kubectl -n kube-system get pods
 ```
+
+## 10. kubectl 自动补全
+
+```bash
+sudo dnf install -y bash-completion
+kubectl completion bash | sudo tee /etc/bash_completion.d/kubectl >/dev/null
+source /etc/bash_completion.d/kubectl
+```
+
+## 故障排查
+
+```bash
+systemctl status kubelet containerd --no-pager
+journalctl -u kubelet -n 200 --no-pager
+journalctl -u containerd -n 200 --no-pager
+kubeadm config check --config kubeadm-config.yaml
+kubectl get events -A --sort-by=.lastTimestamp
+```
+
+初始化失败后不要直接重复 `kubeadm init`。先检查 kubelet、容器运行时、网络、代理、防火墙和残留配置；需要 reset 时严格确认目标节点。

@@ -1,23 +1,73 @@
-"upstream prematurely（过早的） closed connection" 请求 uri 的时候出现的异常，是由于 upstream 还未返回应答给用户时用户断掉连接造成的，对系统没有影响，可以忽略
+# Nginx 常见错误
 
-"recv() failed (104: Connection reset by peer)" （1）服务器的并发连接数超过了其承载量，服务器会将其中一些连接 Down 掉； （2）客户关掉了浏览器，而服务器还在给客户端发送数据； （3）浏览器端按了 Stop
+Nginx 错误日志中的 upstream、connection 和 body 关键词分别指向不同问题。先确认错误发生在连接、发送请求、读取响应头还是读取响应体阶段。
 
-"(111: Connection refused) while connecting to upstream" 用户在连接时，若遇到后端 upstream 挂掉或者不通，会收到该错误
+## upstream 相关
 
-"(111: Connection refused) while reading response header from upstream" 用户在连接成功后读取数据时，若遇到后端 upstrream 挂掉或者不通，会收到该错误
+| 错误 | 常见原因 | 排查方向 |
+| --- | --- | --- |
+| `upstream prematurely closed connection` | 上游提前关闭连接，客户端也可能已断开 | 检查上游日志、超时和请求取消 |
+| `Connection refused while connecting to upstream` | 上游端口未监听或服务未启动 | `ss -lntp`、进程状态、目标地址 |
+| `Connection timed out while connecting to upstream` | 网络、防火墙或 upstream 不可达 | 路由、ACL、防火墙、DNS |
+| `Connection reset by peer` | 上游发送 RST 或连接被中断 | 上游并发、崩溃、超时和内核参数 |
+| `upstream sent invalid header` | 上游返回非 HTTP 或畸形响应头 | 上游协议、TLS、代理链路 |
 
-"(111: Connection refused) while sending request to upstream" Nginx 和 upstream 连接成功后发送数据时，若遇到后端 upstream 挂掉或者不通，会收到该错误
+## upstream prematurely closed connection
 
-"(110: Connection timed out) while connecting to upstream" nginx 连接后面的 upstream 时超时
+该消息可能出现在客户端提前断开、代理超时或上游主动关闭时。不能一概视为“没有影响”，应观察请求状态、超时和错误率：
 
-"(110: Connection timed out) while reading response header from upstream" nginx 读取来自 upstream 的响应头时超时
+```bash
+tail -f /var/log/nginx/error.log
+awk '$9 >= 500 {print}' /var/log/nginx/access.log | tail
+```
 
-"(110: Connection timed out) while reading upstream" nginx 读取来自 upstream 的响应时超时
+## Connection reset by peer
 
-"(104: Connection reset by peer) while connecting to upstream" upstream 发送了 RST，将连接重置
+可能原因：
 
-"upstream sent invalid header while reading response header from upstream" upstream 发送的响应头无效
+- 客户端关闭浏览器或取消请求；
+- 上游并发耗尽或主动断开；
+- Nginx 与上游之间触发超时；
+- 负载均衡器、防火墙或容器网络重置连接。
 
-"upstream sent no valid HTTP/1.0 header while reading response header from upstream" upstream 发送的响应头无效
+## Connection refused
 
-"client intended to send too large body" 用于设置允许接受的客户端请求内容的最大值，默认值是 1M，client 发送的 body 超过了设置值
+优先在上游主机验证：
+
+```bash
+ss -lntp | grep <port>
+systemctl status <service>
+curl -v http://127.0.0.1:<port>/
+```
+
+如果监听地址是 `127.0.0.1`，其他主机无法连接；如果使用容器，还需检查容器端口映射和网络。
+
+## Connection timed out
+
+检查：
+
+```bash
+getent hosts <upstream>
+ip route
+nc -vz <upstream> <port>
+```
+
+以及 `proxy_connect_timeout`、安全组、防火墙和目标服务负载。
+
+## client intended to send too large body
+
+客户端请求体超过 `client_max_body_size`。默认值通常为 1 MB，可在正确的 `server` 或 `location` 块调整：
+
+```nginx
+client_max_body_size 20m;
+```
+
+同时确认应用框架、Ingress、API Gateway 和存储空间的上限，避免只改一层。
+
+## 排查顺序
+
+1. 保留完整错误与访问日志。
+2. 确认请求路径、上游地址、协议和端口。
+3. 在 Nginx 所在主机直接访问上游。
+4. 检查上游、网络、超时和客户端取消。
+5. 修改后执行 `nginx -t`，低峰 reload 并观察错误率。

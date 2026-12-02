@@ -1,42 +1,84 @@
-# Goroutines
+# Go 并发
 
-由Go 运行时管理的轻量级线程；
-在函数名前添加`go`会启动一个新的goroutine来运行该程序；
-且Goroutines 运行在同一个地址空间内，因此对共享内存的访问必须同步；
+Go 通过 Goroutine 提供轻量并发执行单元，通过 Channel 在 Goroutine 之间传递数据，也允许使用 `sync` 包保护共享状态。
 
-# Channels
+## Goroutine
 
-通道，一种带类型的通路，可以通过它使用通道操作符 `<-`发送和接收值。
-在使用前必须创建
+在函数调用前加 `go` 会在新的 Goroutine 中执行该函数：
+
+```go
+go func() {
+    fmt.Println("running concurrently")
+}()
+```
+
+Goroutine 共享同一地址空间，因此对共享内存的并发读写必须同步。主 Goroutine 退出时，程序不会等待其他 Goroutine 完成。
+
+## Channel
+
+Channel 是带类型的数据通路，`<-` 用于发送和接收：
 
 ```go
 ch := make(chan int)
+
+go func() {
+    ch <- 42
+}()
+
+value := <-ch
 ```
 
-默认情况下，发送和接收操作会一直阻塞，知道另一端准备就绪。
-`goroutines` 无需显示使用锁或条件变量即可完成同步。
+无缓冲 Channel 的发送和接收通常需要双方就绪才能完成，因此可以用于同步。使用时必须确保不会永久阻塞。
 
-## Buffered Channels
+## 有缓冲 Channel
 
-缓冲通道，将缓冲区长度作为`make`的第二个参数，即初始化一个带缓冲的通道；
+第二个参数指定缓冲区容量：
 
 ```go
 ch := make(chan int, 100)
 ```
 
-向通道发送数据时，只有缓冲区已满才会阻塞；接收操作会在缓冲区为空时阻塞；
-> [!TIP]
-> 可以理解为一个固定容量的“队列”，底层实现类似环形队列；
+缓冲区未满时发送不阻塞；缓冲区为空时接收阻塞。容量是限制而不是无限队列，仍需定义满载和消费停滞时的处理方式。
 
-## `range`和`close`
-
-在range 获取通道时第二个值用作检测通道是否已关闭；
+## range 与 close
 
 ```go
-c := <-ch
-for i := range c
-// 不断接收值直达通道关闭
+for value := range ch {
+    fmt.Println(value)
+}
 ```
 
-**只有发送者应该关闭通道，接收者不应关闭。向已经关闭的通道发送值会引发`panic`**
-PS：通道与文件不同，通常不需要关闭。只有在必须告知接收者不会有新值才需要关闭通道，e.g：终止`range`循环;
+只有发送者应关闭 Channel。向已关闭 Channel 发送会 panic，关闭已关闭 Channel 也会 panic。接收者可以通过第二个返回值判断是否关闭：
+
+```go
+value, ok := <-ch
+if !ok {
+    // Channel 已关闭且没有剩余数据
+}
+```
+
+Channel 并非必须关闭。只有当接收者需要知道“不会再有新值”时才关闭，例如终止 `range`。
+
+## Context 与取消
+
+长任务应支持取消，避免 Goroutine 泄漏：
+
+```go
+ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+defer cancel()
+
+select {
+case result := <-results:
+    return result, nil
+case <-ctx.Done():
+    return nil, ctx.Err()
+}
+```
+
+## 常见原则
+
+- 优先通过 Channel 传递所有权，减少共享可变状态。
+- 每个启动的 Goroutine 都应有明确退出路径。
+- 使用 `errgroup`、`WaitGroup` 或 Channel 等待任务完成。
+- 运行 `go test -race ./...` 检测数据竞争。
+- 关闭 Channel 是发送方职责；不要把关闭当成广播取消的唯一方式。

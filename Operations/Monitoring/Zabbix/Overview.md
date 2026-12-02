@@ -1,25 +1,59 @@
-# Zabbix介绍
+# Zabbix 概览
 
-Zabbix是一个企业级的分布式开源监控方案。Zabbix是一款能够监控各种网络参数以及服务器健康性和完整性的软件。Zabbix使用灵活的通知机制，允许用户为几乎任何事件配置基于邮件的告警。这样可以快速反馈服务器的问题。基于已存储的数据，Zabbix提供了出色的报告和数据可视化功能。
-Zabbix是一个高度集成的网络监控解决方案，一个简单的安装包中提供多样性的功能。
-Zabbix结构
-Zabbix由几个主要的软件组件构成，这些组件的功能如下。
+Zabbix 是开源监控平台，可采集主机、网络设备、应用和业务指标，并基于触发器、动作和媒介发送告警。
 
-1. Server
-Zabbix server是监控代理程序报告系统可用性、系统完整性和统计信息的核心组件。Zabbix Server是所有配置信息、统计信息和操作数据的核心存储器。
+## 架构
 
-2. 数据库存储
-所有配置信息和Zabbix收集到的数据都被存储在数据库中。
+```mermaid
+flowchart LR
+    Agent[Zabbix Agent] --> Server[Zabbix Server]
+    Proxy[Zabbix Proxy] --> Server
+    Server --> DB[(数据库)]
+    Frontend[Web Frontend] --> DB
+    Server --> Action[Trigger / Action]
+    Action --> Channel[邮件 / IM / 工单]
+```
 
-3. Web界面
-为了在任何地方和任何平台都能轻松地访问Zabbix，Zabbix提供了基于Web的界面。该界面是Zabbix Server的一部分，通常跟Zabbix Server运行在同一台物理机器上。
-如果使用SQLite，Zabbix Web界面必须要跟Zabbix Server运行在同一台物理机器上。
+## 核心组件
 
-4. Proxy代理服务器
-Zabbix Proxy可以替Zabbix Server收集性能和可用性数据。Proxy代理服务器是Zabbix软件可选择部署的一部分。当然，Proxy代理服务器可以帮助单台Zabbix Server分担负载压力。
+| 组件 | 职责 |
+| --- | --- |
+| Zabbix Server | 接收数据、计算触发器、执行动作 |
+| Database | 保存配置、历史和事件 |
+| Web Frontend | 配置和可视化界面 |
+| Proxy | 代表 Server 采集远程网络数据 |
+| Agent / Agent2 | 在受管主机上采集指标 |
 
-5. Agent监控代理
-Zabbix Agents监控代理部署在监控目标上，能够主动监控本地资源和应用程序，并将收集到的数据报告给Zabbix Server。
-Zabbix架构体系
+Web Frontend 通常与 Server 分离部署，但小型环境可同机部署。Server 与数据库才是数据处理核心。
 
-![zabbix_annex](https://raw.githubusercontent.com/FonzoSong/NoteImages/master/img/zabbix_annex.png)
+## 采集方式
+
+- 被动检查：Server/Proxy 向 Agent 请求数据；
+- 主动检查：Agent 主动向 Server/Proxy 发送数据；
+- SNMP、IPMI、JMX、HTTP 和脚本等外部检查。
+
+## 基本配置流程
+
+1. 配置主机组、模板和主机。
+2. 建立 Item 采集指标。
+3. 用 Trigger 表达异常条件。
+4. 配置 Media、动作和告警收件人。
+5. 验证最新数据、事件和恢复通知。
+
+## 常用检查
+
+```bash
+systemctl status zabbix-server zabbix-agent --no-pager
+journalctl -u zabbix-server -n 200 --no-pager
+ss -lntp | grep -E '10050|10051'
+```
+
+主机不可达时，依次检查 Agent 服务、监听地址、`Server`/`ServerActive` 配置、防火墙、Proxy 和最新数据时间。
+
+## 设计原则
+
+- 指标应有明确单位和采集周期。
+- 模板复用公共采集项，避免多套标准并存。
+- 触发器应对应可操作问题，并配置严重级别。
+- 使用维护窗口和抑制规则，避免计划变更产生告警风暴。
+- 历史数据保留周期应结合容量、查询和合规要求。

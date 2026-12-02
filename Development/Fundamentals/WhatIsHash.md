@@ -1,6 +1,8 @@
-# 1. Hash 的核心定义
+# Hash、哈希表与密码学哈希
 
-## 1.1 通用定义
+## 1. Hash 的核心定义
+
+### 1.1 通用定义
 
 Hash（哈希）是一个函数或过程：
 
@@ -8,7 +10,7 @@ Hash（哈希）是一个函数或过程：
 
 数学形式：
 
-```
+```text
 H: {0,1}* → {0,1}^n
 ```
 
@@ -20,18 +22,17 @@ H: {0,1}* → {0,1}^n
 
 例如：
 
-```
+```text
 H("hello") = a91b3f...
 H("very large file...") = 9c02ff...
 ```
 
----
 
-## 1.2 两个核心语义分支
+### 1.2 两个核心语义分支
 
 Hash 在计算机中有两个主要语境：
 
-### A. 数据结构 Hash（Hash Table）
+#### A. 数据结构 Hash（Hash Table）
 
 目标：快速查找
 
@@ -39,7 +40,7 @@ Hash 在计算机中有两个主要语境：
 
 - 典型结构：HashMap / Dictionary
 
-### B. 密码学 Hash（Cryptographic Hash）
+#### B. 密码学 Hash（Cryptographic Hash）
 
 目标：安全性
 
@@ -49,11 +50,10 @@ Hash 在计算机中有两个主要语境：
 
 - 抗碰撞
 
----
 
-# 2. 数据结构中的 Hash（工程核心）
+## 2. 数据结构中的 Hash（工程核心）
 
-## 2.1 Hash Table 的本质
+### 2.1 Hash Table 的本质
 
 Hash Table =
 
@@ -61,19 +61,18 @@ Hash Table =
 
 结构：
 
-```
+```text
 key → H(key) → index → array[index]
 ```
 
 例如：
 
-```
+```text
 "alice" → hash → 3 → table[3] = value
 ```
 
----
 
-## 2.2 Hash Function 在数据结构中的目标
+### 2.2 Hash Function 在数据结构中的目标
 
 关键指标：
 
@@ -83,13 +82,12 @@ key → H(key) → index → array[index]
 
 - 低冲突率
 
----
 
-## 2.3 常见 Hash 方法
+### 2.3 常见 Hash 方法
 
-### 2.3.1 取模法（Modulo Hash）
+#### 2.3.1 取模法（Modulo Hash）
 
-```
+```text
 H(x) = x mod N
 ```
 
@@ -97,11 +95,10 @@ H(x) = x mod N
 
 - N 选不好会导致 clustering
 
----
 
-### 2.3.2 Multiplicative Hash
+#### 2.3.2 Multiplicative Hash
 
-```
+```text
 H(x) = floor(N * (x * A mod 1))
 ```
 
@@ -111,19 +108,18 @@ H(x) = floor(N * (x * A mod 1))
 
 - 常用于高性能 hash table
 
----
 
-### 2.3.3 字符串 Hash（典型）
+#### 2.3.3 字符串 Hash（典型）
 
-#### Java / Go 风格：
+##### Java / Go 风格：
 
-```
+```text
 h = h * 31 + c
 ```
 
 例如：
 
-```
+```text
 "h" → 104
 "he" → 104*31 + 101
 ```
@@ -136,29 +132,27 @@ h = h * 31 + c
 
 - 易实现
 
----
 
-## 2.4 冲突（Collision）
+### 2.4 冲突（Collision）
 
 不同输入映射到同一输出：
 
-```
+```text
 H(x1) = H(x2), x1 ≠ x2
 ```
 
 冲突不可避免（鸽巢原理）
 
----
 
-## 2.5 冲突解决策略
+### 2.5 冲突解决策略
 
-### 2.5.1 链地址法（Chaining）
+#### 2.5.1 链地址法（Chaining）
 
-```
+```text
 table[i] → linked list
 ```
 
-### 2.5.2 开放寻址（Open Addressing）
+#### 2.5.2 开放寻址（Open Addressing）
 
 - linear probing
 
@@ -166,29 +160,27 @@ table[i] → linked list
 
 - double hashing
 
----
 
-## 2.6 Hash Table 性能本质
+### 2.6 Hash Table 性能本质
 
 平均：
 
-```
+```text
 O(1)
 ```
 
 最坏：
 
-```
+```text
 O(n)
 ```
 
 （当全部冲突时退化为链表）
 
----
 
-# 3. 密码学 Hash（核心重点）
+## 3. 密码学 Hash（核心重点）
 
-## 3.1 定义
+### 3.1 定义
 
 密码学 hash 是一种：
 
@@ -196,56 +188,52 @@ O(n)
 
 满足：
 
-```
+```text
 H(m) → digest
 ```
 
 但不可逆：
 
-```
+```text
 H⁻¹(digest) 不可计算
 ```
 
----
 
-## 3.2 核心安全属性（必须掌握）
+### 3.2 核心安全属性（必须掌握）
 
-### 3.2.1 原像不可逆（Preimage resistance）
+#### 3.2.1 原像不可逆（Preimage resistance）
 
 给定 hash：
 
-```
+```text
 y = H(x)
 ```
 
 几乎不可能找到 x
 
----
 
-### 3.2.2 第二原像抗性（Second Preimage）
+#### 3.2.2 第二原像抗性（Second Preimage）
 
 给定 x1：
 
-```
+```text
 H(x1) = H(x2)
 ```
 
 难以找到 x2
 
----
 
-### 3.2.3 碰撞抗性（Collision resistance）
+#### 3.2.3 碰撞抗性（Collision resistance）
 
 难以找到任意：
 
-```
+```text
 x1 ≠ x2
 但 H(x1) = H(x2)
 ```
 
----
 
-## 3.3 为什么必须“固定长度输出”
+### 3.3 为什么必须“固定长度输出”
 
 原因：
 
@@ -259,9 +247,8 @@ x1 ≠ x2
 
 - 信息丢失（irreversible）
 
----
 
-## 3.4 常见算法
+### 3.4 常见算法
 
 |算法|状态|
 |---|---|
@@ -270,9 +257,8 @@ x1 ≠ x2
 |SHA-256|当前主流|
 |SHA-3|新标准|
 
----
 
-## 3.5 Hash vs Encryption（关键区别）
+### 3.5 Hash vs Encryption（关键区别）
 
 |特性|Hash|Encryption|
 |---|---|---|
@@ -280,37 +266,35 @@ x1 ≠ x2
 |key|无|有|
 |用途|校验/签名/存储|传输加密|
 
----
 
-# 4. Hash 的工程应用
+## 4. Hash 的工程应用
 
-## 4.1 密码存储
+### 4.1 密码存储
 
 错误方式：
 
-```
+```text
 store password directly ❌
 ```
 
 正确方式：
 
-```
+```text
 store H(password)
 ```
 
 更安全：
 
-```
+```text
 H(password + salt)
 ```
 
----
 
-## 4.2 文件完整性校验
+### 4.2 文件完整性校验
 
 下载文件：
 
-```
+```text
 file → hash → compare
 ```
 
@@ -322,13 +306,12 @@ file → hash → compare
 
 - 软件分发
 
----
 
-## 4.3 数字签名（核心依赖）
+### 4.3 数字签名（核心依赖）
 
 流程：
 
-```
+```text
 message → hash → sign(hash)
 ```
 
@@ -338,13 +321,12 @@ message → hash → sign(hash)
 
 - hash 作为“指纹”
 
----
 
-## 4.4 Blockchain / Merkle Tree
+### 4.4 Blockchain / Merkle Tree
 
 区块链：
 
-```
+```text
 tx1 → hash
 tx2 → hash
 ...
@@ -355,23 +337,21 @@ tx2 → hash
 
 - root hash 改变
 
----
 
-# 5. Hash 的设计目标（工程视角）
+## 5. Hash 的设计目标（工程视角）
 
 一个好的 hash function 需要：
 
-## 5.1 Avalanche Effect（雪崩效应）
+### 5.1 Avalanche Effect（雪崩效应）
 
 输入变化 1 bit：
 
-```
+```text
 输出大规模变化
 ```
 
----
 
-## 5.2 Uniform Distribution
+### 5.2 Uniform Distribution
 
 输出均匀分布：
 
@@ -379,47 +359,43 @@ tx2 → hash
 
 - 提升 hash table 性能
 
----
 
-## 5.3 Determinism
+### 5.3 Determinism
 
 同样输入必须：
 
-```
+```text
 H(x) == H(x)
 ```
 
----
 
-## 5.4 Efficiency
+### 5.4 Efficiency
 
 计算复杂度：
 
-```
+```text
 O(n)
 ```
 
 但常数极小
 
----
 
-# 6. 安全攻击模型
+## 6. 安全攻击模型
 
-## 6.1 Brute Force（暴力破解）
+### 6.1 Brute Force（暴力破解）
 
 尝试所有输入：
 
-```
+```text
 O(2^n)
 ```
 
----
 
-## 6.2 Birthday Attack（生日攻击）
+### 6.2 Birthday Attack（生日攻击）
 
 核心结论：
 
-```
+```text
 n-bit hash
 碰撞复杂度 ≈ 2^(n/2)
 ```
@@ -428,9 +404,8 @@ n-bit hash
 
 - SHA-256 → 2^128 安全级别
 
----
 
-## 6.3 Length Extension Attack
+### 6.3 Length Extension Attack
 
 存在于：
 
@@ -440,11 +415,10 @@ n-bit hash
 
 - SHA-256（Merkle-Damgård结构）
 
----
 
-# 7. Hash 在现代系统中的地位
+## 7. Hash 在现代系统中的地位
 
-## 7.1 基础设施级依赖
+### 7.1 基础设施级依赖
 
 - Git commit ID
 
@@ -454,9 +428,8 @@ n-bit hash
 
 - TLS certificate chain
 
----
 
-## 7.2 DevOps 场景（与你相关）
+### 7.2 DevOps 场景（与你相关）
 
 常见用途：
 
@@ -470,15 +443,14 @@ n-bit hash
 
 例如：
 
-```
+```text
 cache key = hash(dependency.lock)
 ```
 
----
 
-# 8. 常见误区
+## 8. 常见误区
 
-## 8.1 Hash ≠ 加密
+### 8.1 Hash ≠ 加密
 
 hash：
 
@@ -488,9 +460,8 @@ encryption：
 
 - 可解密
 
----
 
-## 8.2 Hash ≠ 随机数
+### 8.2 Hash ≠ 随机数
 
 hash：
 
@@ -500,21 +471,19 @@ random：
 
 - non-deterministic
 
----
 
-## 8.3 Hash 冲突“可以忽略”是工程假设
+### 8.3 Hash 冲突“可以忽略”是工程假设
 
 不是数学保证，而是：
 
 - 概率极低
 
----
 
-# 9. 一个统一抽象模型
+## 9. 一个统一抽象模型
 
 可以把 hash 看作：
 
-```
+```text
 压缩函数 + 混淆函数 + 随机映射近似
 ```
 
@@ -526,9 +495,8 @@ random：
 
 - 尽量像 random oracle
 
----
 
-# 10. 总结
+## 10. 总结
 
 Hash 本质可以压缩为一句话：
 
