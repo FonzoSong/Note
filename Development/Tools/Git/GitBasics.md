@@ -1,146 +1,172 @@
-### Git 简介
+# Git 基础
 
-Git 是一个免费的开源分布式版本控制系统，用于高效地处理项目中的各种变更。Git 允许多个开发者协作，对代码进行版本管理。
+Git 是分布式版本控制系统。它通过对象数据库和引用管理工作区、暂存区、本地提交与远程分支。
 
-### 基本概念
-
-- **Repository（仓库）**：存储项目代码的地方，可以是本地仓库或远程仓库。
-- **Commit（提交）**：对代码的某个具体修改记录。
-- **Branch（分支）**：开发中的一个独立分支，可以并行开发。
-- **Merge（合并）**：将不同分支的修改合并到一起。
-- **Clone（克隆）**：复制一个远程仓库到本地。
-- **Pull（拉取）**：从远程仓库获取最新的代码并合并到本地。
-- **Push（推送）**：将本地的提交上传到远程仓库。
-
-### 基本操作
-
-#### 1. 安装 Git
-
-从 [Git 官网](https://git-scm.com/) 下载并安装适用于你操作系统的 Git 版本。
-
-#### 2. 配置 Git
-
-安装完 Git 后，需要进行一些基本配置：
+## 初始化配置
 
 ```bash
-git config --global user.name "你的姓名"
-git config --global user.email "你的邮箱"
+git --version
+git config --global user.name "Your Name"
+git config --global user.email "you@example.com"
+git config --global init.defaultBranch main
+git config --list --show-origin
 ```
 
-#### 3. 创建仓库
+身份信息会写入提交记录。工作项目和开源贡献应使用希望公开的姓名与邮箱。
 
-在一个项目文件夹中初始化一个新的 Git 仓库：
+## 创建与克隆
 
 ```bash
 git init
+git clone <repository-url>
+git clone --depth 1 <repository-url>
 ```
 
-#### 4. 克隆远程仓库
+浅克隆只获取有限历史，适合构建和临时查看；需要完整历史、rebase 或追溯源码时应使用完整克隆。
 
-从远程仓库克隆一个项目到本地：
+## 工作区、暂存区与提交
 
-```bash
-git clone 仓库地址
+```text
+Working Tree --git add--> Index --git commit--> Local Repository --git push--> Remote
 ```
-
-#### 5. 查看仓库状态
-
-查看当前工作目录的状态，了解有哪些文件被修改或未被跟踪：
 
 ```bash
 git status
+git diff
+git add <file>
+git diff --staged
+git commit -m "Describe the change"
+git log --oneline --graph --decorate -20
 ```
 
-#### 6. 添加文件到暂存区
+提交前先检查 `git diff --staged`，确保没有意外加入凭据、生成文件或无关修改。
 
-将修改的文件添加到暂存区（准备提交）：
+## 分支
 
 ```bash
-git add 文件名 # 或添加所有修改的文件 git add .
+git switch main
+git switch -c feature/login
+git branch -a
+git merge feature/login
+git branch -d feature/login
 ```
 
-#### 7. 提交修改
+`switch` 专门用于切换分支，`restore` 用于恢复工作区文件，比多用途的 `checkout` 更清晰。
 
-将暂存区的修改提交到本地仓库：
+## 远程仓库
 
 ```bash
-git commit -m "提交信息"
+git remote -v
+git remote add origin <repository-url>
+git fetch origin
+git switch -c feature/login
+git push -u origin feature/login
 ```
 
-#### 8. 查看提交历史
-
-查看仓库的提交历史：
+已有本地分支关联远程分支：
 
 ```bash
-git log
+git branch --set-upstream-to=origin/<branch> <branch>
 ```
 
-#### 9. 创建分支
-
-创建一个新分支：
+已有远程分支但本地没有：
 
 ```bash
-git branch 分支名
+git fetch origin
+git switch --track origin/<branch>
 ```
 
-#### 10. 切换分支
+本机已有同名本地分支时，`switch --track` 可能冲突，应先检查 `git status` 与 `git branch -vv`。
 
-切换到指定分支：
+## 拉取与同步
 
 ```bash
-git checkout 分支名
+git fetch --all --prune
+git pull --rebase
+git push
 ```
 
-#### 11. 合并分支
+- `fetch` 只更新远程引用，不改当前分支；
+- `pull` 等价于 fetch 后再 merge 或 rebase；
+- rebase 会重写本地提交哈希，不应改写已被他人基于其开发的公共历史。
 
-将其他分支的修改合并到当前分支：
+## 撤销与恢复
+
+### 丢弃尚未暂存的工作区修改
 
 ```bash
-git merge 分支名
+git restore <file>
 ```
 
-#### 12. 推送到远程仓库
+该操作不可通过普通 `git status` 恢复，执行前先查看 `git diff`。
 
-将本地的提交推送到远程仓库：
+### 取消暂存但保留修改
 
 ```bash
-git push origin 分支名
+git restore --staged <file>
 ```
 
-#### 13. 拉取远程修改
-
-从远程仓库拉取最新的修改并合并到本地：
+### 修正最近一次尚未推送的提交
 
 ```bash
-git pull
+git commit --amend
 ```
 
-### 关联远程分支
+amend 会生成新提交。已被其他协作者拉取的提交不应随意 amend 或强制推送。
 
-在拿到项目代码后,有时没有和git仓库进行关联,这时就需要我们手动关联;
+### 安全撤销已推送提交
 
-#### 1. 首先关联仓库
+共享分支优先创建反向提交：
 
 ```bash
-git remote add origin <远程仓库的URL>
+git revert <commit>
+git push
 ```
 
-#### 2. 将本地分支与远程分支关联
+`git reset --hard` 会移动当前分支并丢弃工作区修改，只能用于确认安全的本地场景；执行前先查看 `git log -5 --oneline` 和目标提交。
+
+## 冲突处理
 
 ```bash
-# 远程有分支
-git branch --set-upstream-to=origin/<分支名> <分支名>
-# 需要新建分支
-
+git status
+# 编辑冲突文件，保留正确内容并删除冲突标记
+git add <resolved-file>
+git commit
 ```
 
-### 本地分支覆盖
+rebase 冲突：
 
 ```bash
-# 切换到要保留的分支
-git checkout master
-# 强制推送本地 `master` 分支到远程 `main` 分支
-git push origin master:main --force
-步骤 3：验证推送状态
-git log origin/main
+git add <resolved-file>
+git rebase --continue
+# 放弃 rebase
+git rebase --abort
 ```
+
+冲突文件中会出现 `<<<<<<<`、`=======` 和 `>>>>>>>` 边界。解决后必须运行测试或配置校验，不能只确认边界标记被删除。
+
+## 忽略文件
+
+```gitignore
+.env
+*.log
+node_modules/
+.venv/
+```
+
+已经被跟踪的文件不会因新增 `.gitignore` 自动停止跟踪；需要时使用 `git rm --cached`，操作前确认文件是否仍应由 Git 管理。
+
+## 安全与排障
+
+```bash
+git status
+git diff --check
+git fsck
+git reflog
+git show <commit>:<path>
+```
+
+- 提交前检查空白错误和二进制文件。
+- 不把密码、Token、私钥和 kubeconfig 提交到仓库。
+- 不把 `push --force` 作为常规同步手段。
+- 若凭据曾进入远程历史，应立即轮换凭据，再评估历史清理。

@@ -2,11 +2,10 @@
 
 示例环境：服务端 `192.168.1.100`，客户端 `192.168.1.101`，共享目录 `/data/share`，挂载点 `/mnt/nfs`。
 
----
 
-# 一、服务端
+## 一、服务端
 
-## 第一步：检查需要的包，启动需要的服务
+### 第一步：检查需要的包，启动需要的服务
 
 **1. 安装/检查软件包**
 
@@ -50,7 +49,7 @@ systemctl start rpcbind nfs-lock nfs
 systemctl status rpcbind nfs-lock nfs
 ```
 
-## 第二步：创建共享目录
+### 第二步：创建共享目录
 
 ```bash
 mkdir -p /data/share
@@ -68,7 +67,7 @@ chown -R 1001:1001 /data/share
 chmod 775 /data/share
 ```
 
-## 第三步：编写 /etc/exports
+### 第三步：编写 /etc/exports
 
 ```bash
 cp /etc/exports /etc/exports.bak    # 先备份
@@ -77,7 +76,7 @@ vi /etc/exports
 
 **语法格式**
 
-```
+```text
 共享目录   客户端(选项1,选项2)
 ```
 
@@ -104,7 +103,7 @@ vi /etc/exports
 
 ```
 
-## 第四步：检查配置有没有写对
+### 第四步：检查配置有没有写对
 
 ```bash
 # 1. 最关键：查看内核里实际生效的导出表和选项
@@ -113,28 +112,28 @@ exportfs -rv
 
 临时关闭防火墙与selinux
 
-```
+```text
 systemctl stop firewall
 getenforce 0
 ```
 
 逐项核对四件事：目录路径对不对、客户端网段对不对、是 `rw` 还是 `ro`、squash 策略是不是你要的。
 
-## 第五步：权限选项详解
+### 第五步：权限选项详解
 
 NFS 能不能读写由**两层权限**共同决定，任何一层拒绝都会失败：
 
 1. **导出层**——`/etc/exports` 里的选项（下面这张表）
 2. **文件系统层**——服务端共享目录本身的 Linux 属主/属组/mode
 
-### 访问权限
+#### 访问权限
 
 | 选项 | 是否默认 | 作用 |
 | --- | --- | --- |
 | `rw` | 否 | 允许客户端读写 |
 | `ro` | **是** | 只读。**不写 rw 就默认是只读**，这是最容易踩的坑 |
 
-### 用户映射（决定客户端用户在服务端是什么身份）
+#### 用户映射（决定客户端用户在服务端是什么身份）
 
 | 选项 | 是否默认 | 作用 |
 | --- | --- | --- |
@@ -155,7 +154,7 @@ NFS 能不能读写由**两层权限**共同决定，任何一层拒绝都会失
 
 > NFSv3 完全靠 UID/GID 数字匹配身份。要让客户端普通用户能正常读写，**两端必须有相同 UID/GID 的用户**，且服务端目录属主要匹配。
 
-### 写入方式
+#### 写入方式
 
 | 选项 | 是否默认 | 作用 |
 | --- | --- | --- |
@@ -164,7 +163,7 @@ NFS 能不能读写由**两层权限**共同决定，任何一层拒绝都会失
 | `wdelay` | **是** | 合并相邻的写请求，减少磁盘访问（仅 `sync` 下生效） |
 | `no_wdelay` | 否 | 立即写入 |
 
-### 连接与目录检查
+#### 连接与目录检查
 
 | 选项 | 是否默认 | 作用 |
 | --- | --- | --- |
@@ -176,7 +175,7 @@ NFS 能不能读写由**两层权限**共同决定，任何一层拒绝都会失
 | `fsid=0` | 否 | 标记为 NFSv4 的伪根目录，客户端挂载路径要相对伪根来写 |
 | `nohide` | 否 | 子目录被单独导出时不隐藏 |
 
-### 安全认证
+#### 安全认证
 
 | 选项 | 作用 |
 | --- | --- |
@@ -185,11 +184,10 @@ NFS 能不能读写由**两层权限**共同决定，任何一层拒绝都会失
 | `sec=krb5i` | Kerberos 认证 + 完整性校验 |
 | `sec=krb5p` | Kerberos 认证 + 完整性 + 加密（最安全） |
 
-### 六个常用权限组合（可直接抄）
+#### 六个常用权限组合（可直接抄）
 
 每个组合都给出「服务端目录准备 + exports 写法 + 实际效果 + 适用场景」，按推荐程度排列。
 
----
 
 **组合 1：统一映射到专用用户（生产最推荐）**
 
@@ -201,7 +199,7 @@ chown -R 1001:1001 /data/share
 chmod 775 /data/share
 ```
 
-```
+```text
 /data/share 192.168.1.0/24(rw,sync,all_squash,anonuid=1001,anongid=1001,no_subtree_check)
 ```
 
@@ -209,7 +207,6 @@ chmod 775 /data/share
 - **适用**：多台客户端共享、K8s/容器存储、备份归档
 - **要点**：客户端要有 UID=1001 的用户才能以自己的身份读写；否则只有目录的 other 权限（775 下可读不可写）
 
----
 
 **组合 2：默认 root_squash + 两端 UID 对齐（多用户协作推荐）**
 
@@ -221,7 +218,7 @@ chown -R 1001:1001 /data/share
 chmod 775 /data/share
 ```
 
-```
+```text
 /data/share 192.168.1.0/24(rw,sync,no_subtree_check)
 ```
 
@@ -229,7 +226,6 @@ chmod 775 /data/share
 - **适用**：开发团队共享代码/资料、需要保留真实属主的场景
 - **要点**：这是**默认行为**，不写 squash 选项就是它。跨机属主显示正确的前提是两端 UID/GID 一致（NFSv4 还要 `/etc/idmapd.conf` 的 Domain 一致）
 
----
 
 **组合 3：完全放开 root（内网可信环境最省事）**
 
@@ -239,7 +235,7 @@ chown -R root:root /data/share
 chmod 755 /data/share
 ```
 
-```
+```text
 /data/share 192.168.1.101(rw,sync,no_root_squash,no_subtree_check)
 ```
 
@@ -247,7 +243,6 @@ chmod 755 /data/share
 - **适用**：纯内网、少数几台可信主机、运维管理目录、ZFS/私有 NAS
 - **⚠️ 风险**：客户端 root 可以改服务端文件权限甚至覆盖数据。**客户端地址必须写死具体 IP 或内网网段，绝不能用 `*`**，且防火墙必须限定来源网段
 
----
 
 **组合 4：只读分发（软件仓库、配置分发、静态资源）**
 
@@ -257,7 +252,7 @@ chown -R root:root /data/repo
 chmod 755 /data/repo
 ```
 
-```
+```text
 /data/repo 192.168.1.0/24(ro,sync,no_subtree_check)
 ```
 
@@ -265,11 +260,10 @@ chmod 755 /data/repo
 - **适用**：yum/apt 本地仓库、ISO 镜像库、共享配置、模型文件分发
 - **要点**：`ro` 其实就是默认值，但**建议显式写出来**，避免以后有人误以为漏写了 `rw`
 
----
 
 **组合 5：读写分离（同一目录，不同客户端不同权限）**
 
-```
+```text
 /data/share 192.168.1.101(rw,sync,no_root_squash,no_subtree_check) 192.168.1.0/24(ro,sync,no_subtree_check)
 ```
 
@@ -277,7 +271,6 @@ chmod 755 /data/repo
 - **适用**：一台写入服务器 + 多台只读消费节点（如日志收集、内容发布）
 - **要点**：多个客户端之间用**空格**分隔，各自的选项写在各自的括号里；LVM 的匹配规则是**精确 IP 优先于网段**
 
----
 
 **组合 6：容器 / NAT 环境（非特权端口 + 匿名映射）**
 
@@ -287,7 +280,7 @@ chown -R 1000:1000 /data/share
 chmod 777 /data/share        # 容器内 UID 不可控时的折中做法
 ```
 
-```
+```text
 /data/share 10.244.0.0/16(rw,sync,insecure,all_squash,anonuid=1000,anongid=1000,no_subtree_check)
 ```
 
@@ -295,7 +288,6 @@ chmod 777 /data/share        # 容器内 UID 不可控时的折中做法
 - **适用**：K8s PV、Docker 挂载、经过 NAT 的客户端
 - **要点**：`insecure` 是必需的——容器和 NAT 环境的源端口通常是高位端口，不加会报 `mount.nfs: Permission denied`。安全性靠**网段限定 + 防火墙**兜底
 
----
 
 **组合选择速查**
 
@@ -310,7 +302,7 @@ chmod 777 /data/share        # 容器内 UID 不可控时的折中做法
 
 **通用建议**：`sync` 一律保留（数据安全）；`no_subtree_check` 一律加上（性能与稳定性）；`async` 只在明确能接受断电丢数据时用。
 
-### 防火墙放行（服务能起来 ≠ 客户端能连上）
+#### 防火墙放行（服务能起来 ≠ 客户端能连上）
 
 ```bash
 # firewalld（RHEL 系）
@@ -329,7 +321,7 @@ ufw status
 
 需要放行的端口：**NFSv4 只要 2049/tcp**；**NFSv3 还要 111（rpcbind）、20048（mountd）、662（statd）**。
 
-### SELinux（RHEL 系，开启状态下必做）
+#### SELinux（RHEL 系，开启状态下必做）
 
 ```bash
 getenforce                       # 查看是否 Enforcing
@@ -338,7 +330,7 @@ getsebool -a | grep nfs
 setsebool -P nfs_export_all_rw 1 # 允许读写共享（-P 表示永久生效）
 ```
 
-## 第六步：做成开机自启与持久化
+### 第六步：做成开机自启与持久化
 
 NFS 服务端的持久化分四件事，**配置文件本身是持久的，需要 `enable` 的是服务**：
 
@@ -368,13 +360,13 @@ systemctl is-enabled rpcbind nfs-lock nfs
 systemctl list-unit-files | grep -E 'nfs|rpcbind'
 ```
 
-```
+```text
 enabled
 enabled
 enabled
 ```
 
-```
+```text
 nfs-server.service    enabled    ← nfs 指向它
 rpc-statd.service     enabled    ← nfs-lock 指向它
 rpcbind.service       enabled
@@ -393,7 +385,7 @@ firewall-cmd --list-services         # 防火墙规则还在
 getsebool nfs_export_all_rw          # SELinux 布尔值还是 on
 ```
 
-## 服务端完整流程（可直接复制）
+### 服务端完整流程（可直接复制）
 
 ```bash
 # 1. 装包 + 起服务 + 设自启
@@ -424,11 +416,10 @@ firewall-cmd --permanent --add-service={nfs,rpc-bind,mountd} && firewall-cmd --r
 setsebool -P nfs_export_all_rw 1
 ```
 
----
 
-# 二、客户端
+## 二、客户端
 
-## 第一步：需要的包和要启动的服务
+### 第一步：需要的包和要启动的服务
 
 **1. 安装软件包**
 
@@ -441,7 +432,7 @@ rpm -qa | grep nfs
 rpm -qa | grep -E 'nfs|rpcbind'
 ```
 
-```
+```text
 nfs-utils-2.5.4-21.el9.x86_64
 libnfsidmap-2.5.4-21.el9.x86_64
 ```
@@ -489,7 +480,7 @@ which mount.nfs showmount rpcinfo    # 命令都在说明包装好了
 systemctl is-active rpcbind          # 用 v3 时检查
 ```
 
-## 第二步：连接到服务端的 NFS 共享
+### 第二步：连接到服务端的 NFS 共享
 
 **1. 先确认网络通**
 
@@ -498,7 +489,7 @@ ping -c 3 192.168.1.100
 nc -zv -w 5 192.168.1.100 2049       # 2049 必须通
 ```
 
-```
+```text
 Connection to 192.168.1.100 2049 port [tcp/nfs] succeeded!
 ```
 
@@ -508,7 +499,7 @@ Connection to 192.168.1.100 2049 port [tcp/nfs] succeeded!
 showmount -e 192.168.1.100
 ```
 
-```
+```text
 Export list for 192.168.1.100:
 /data/share 192.168.1.0/24
 ```
@@ -542,7 +533,7 @@ findmnt /mnt/nfs
 nfsstat -m                 # 查看实际协商到的版本和参数，比 mount 输出更准
 ```
 
-```
+```text
 /mnt/nfs from 192.168.1.100:/data/share
  Flags: rw,vers=4.2,rsize=1048576,wsize=1048576,hard,proto=tcp,timeo=600,retrans=2,sec=sys,...
 ```
@@ -587,7 +578,7 @@ cd / && umount /mnt/nfs
 umount -l /mnt/nfs           # 懒卸载
 ```
 
-## 第三步：做持久化（开机自动挂载）
+### 第三步：做持久化（开机自动挂载）
 
 **1. 写入 /etc/fstab**
 
@@ -596,7 +587,7 @@ cp /etc/fstab /etc/fstab.bak
 vi /etc/fstab
 ```
 
-```
+```text
 # 基本写法
 192.168.1.100:/data/share  /mnt/nfs  nfs  defaults,_netdev  0 0
 
@@ -655,7 +646,7 @@ vi /etc/idmapd.conf          # [General] 段 Domain = example.com
 systemctl restart nfs-idmapd
 ```
 
-## 客户端完整流程（可直接复制）
+### 客户端完整流程（可直接复制）
 
 ```bash
 # 1. 装包
@@ -688,9 +679,8 @@ umount /mnt/nfs && mount -a && df -hT /mnt/nfs
 reboot && df -hT /mnt/nfs
 ```
 
----
 
-# 三、两端持久化对照
+## 三、两端持久化对照
 
 | 项目 | 服务端 | 客户端 |
 | --- | --- | --- |
@@ -702,9 +692,8 @@ reboot && df -hT /mnt/nfs
 | SELinux 持久化 | `setsebool -P nfs_export_all_rw 1` | `setsebool -P use_nfs_home_dirs 1`（用 NFS 家目录时） |
 | 验证方式 | `reboot` 后 `exportfs -v` 仍在 | `reboot` 后 `df -hT` 已挂载 |
 
----
 
-# 四、最容易出问题的五个点
+## 四、最容易出问题的五个点
 
 | 现象 | 原因 | 处置 |
 | --- | --- | --- |

@@ -1,19 +1,57 @@
-### AOF文件调优
+# Redis AOF 调优
 
-当Redis面临高负载情况时，为了减少AOF文件的大小并提高性能，可以通过调整配置来控制AOF重写过程中的同步行为。
+AOF 通过记录写命令提升持久化能力。AOF 重写会生成新的文件快照，期间同时发生文件写入和 fsync，可能引发磁盘压力与延迟抖动。
 
-##### 编辑Redis配置文件
+## 关键参数
 
-打开Redis配置文件`redis.conf`进行编辑：
+```conf
+appendonly yes
+appendfsync everysec
+no-appendfsync-on-rewrite no
+aof-rewrite-incremental-fsync yes
+```
 
-##### 修改AOF相关配置
+| 参数 | 作用 | 风险 |
+| --- | --- | --- |
+| `appendfsync everysec` | 每秒 fsync，兼顾性能与持久性 | 故障时可能丢失约 1 秒数据 |
+| `appendfsync always` | 每批写入后 fsync | 延迟最高，但持久性更强 |
+| `appendfsync no` | 交给操作系统刷新 | 故障时丢失窗口不可控 |
+| `no-appendfsync-on-rewrite` | 重写期间是否暂停 fsync | 设为 `yes` 可减轻 IO 竞争，但扩大数据丢失窗口 |
+| `aof-rewrite-incremental-fsync` | 分批执行重写文件 fsync | 降低单次阻塞，不等同于取消持久化 |
 
-找到并修改以下三个与AOF重写相关的配置项：
+## 高负载时的配置
 
-- `no-appendfsync-on-rewrite` 设置为 `yes`，表示在AOF重写期间不执行额外的fsync操作。
-- `aof-rewrite-incremental-fsync` 设置为 `no`，表示在AOF重写过程中不使用增量同步（isync）。
-- `appendfsync` 设置为 `no`，意味着Redis不会主动触发fsync操作，依赖于操作系统级别的刷新机制。
+如果 AOF 重写与正常写入争抢磁盘，可临时采用：
 
-> [!WARNING]
->
-> 调整上述配置可能会影响数据持久化的安全性，自行权衡利弊。
+```conf
+no-appendfsync-on-rewrite yes
+aof-rewrite-incremental-fsync yes
+```
+
+`appendfsync no` 不建议作为默认生产方案。它不能直接解决重写问题，还会显著降低持久性保证。
+
+## 查看状态
+
+```bash
+redis-cli INFO persistence
+redis-cli CONFIG GET appendfsync
+redis-cli CONFIG GET no-appendfsync-on-rewrite
+iostat -x 1
+```
+
+重点观察：
+
+- `aof_rewrite_in_progress`
+- `aof_last_bgrewrite_status`
+- `aof_last_write_status`
+- `latest_fork_usec`
+- `rdb_last_bgsave_status`
+
+## 应用与验证
+
+```bash
+redis-cli CONFIG REWRITE
+redis-cli CONFIG GET appendfsync
+```
+
+修改前备份配置，评估可接受的数据丢失窗口，并在测试环境模拟重写负载。持久化优化不能以静默丢失关键数据为代价。

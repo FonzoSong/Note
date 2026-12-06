@@ -1,121 +1,134 @@
-![Scrapy architecture](https://raw.githubusercontent.com/FonzoSong/NoteImages/master/img/scrapy_architecture.png)
+# Scrapy 引擎内部机制
 
-### Scrapy 框架的工作原理
+Scrapy 是基于事件循环和 Twisted 的异步爬虫框架。一个请求从 Spider 产生，经 Scheduler 排队、Downloader 下载，再由 Spider 解析；数据项最终由 Item Pipeline 处理。
 
-Scrapy 基于事件驱动的异步框架，通过 Twisted 库处理网络请求和响应。在一个 Scrapy 爬虫项目中，整个流程是通过以下几个模块的配合来完成的：
+## 核心组件
 
-1. **Spider**：负责爬取网站页面并从中提取数据。
-2. **Scheduler**：负责存储待抓取的请求（Request）并按顺序分配给下载器（Downloader）。
-3. **Downloader**：下载网络资源并将响应（Response）传递给相应的 spider 进行解析。
-4. **Pipeline**：负责对抓取到的数据进行处理、清洗或存储。
-5. **Item**：定义抓取的数据结构。
-6. **Settings**：配置 Scrapy 项目的各项参数，决定运行方式、调度策略等。
+```text
+Engine
+├── Scheduler
+├── Downloader
+├── Spider
+├── Item Pipeline
+└── Settings / Signals
+```
 
-### 各个模块的作用和交互
+| 组件 | 职责 |
+| --- | --- |
+| Engine | 协调请求、响应和回调 |
+| Scheduler | 保存并调度待抓取 Request |
+| Downloader | 执行 HTTP 请求并生成 Response |
+| Spider | 产生 Request、解析 Response、产出 Item |
+| Item | 表达抓取字段的数据结构 |
+| Pipeline | 清洗、验证、去重和持久化 |
+| Settings | 控制并发、延迟、中间件与扩展 |
 
-#### 1. **Spider**
+## 请求生命周期
 
-Spider 是 Scrapy 中最重要的模块之一，它负责定义如何从网页中提取数据。Spider 类继承自 Scrapy 的 `scrapy.Spider` 类，需要实现 `parse` 方法（或者其他自定义方法），用于解析响应数据。
+```mermaid
+sequenceDiagram
+    participant Spider
+    participant Engine
+    participant Scheduler
+    participant Downloader
+    participant Pipeline
 
-- **作用**：发送请求、解析响应、提取数据。
-- **交互**：Spider 从 Scheduler 接受请求，收到响应后调用解析方法（如 `parse`），提取数据并生成新的请求或 item。
+    Spider->>Engine: yield Request
+    Engine->>Scheduler: enqueue
+    Scheduler-->>Engine: dequeue
+    Engine->>Downloader: download
+    Downloader-->>Engine: Response
+    Engine->>Spider: callback(response)
+    Spider-->>Engine: Item / Request
+    Engine->>Pipeline: process_item
+```
 
-#### 2. **Scheduler**
+Scrapy 不会因为一个请求阻塞整个事件循环。并发数、下载延迟、自动限速、超时和重试共同决定吞吐与目标站点压力。
 
-Scheduler 负责保存待处理的请求（`Request` 对象）并按队列调度给下载器。它采用先进先出的调度策略，确保每个请求都能按顺序下载。
+## Spider
 
-- **作用**：请求调度管理。
-- **交互**：Scrapy 中的请求通过 Spider 生成后被发送给 Scheduler 进行管理，Scheduler 会将请求发送给 Downloader。
+```python
+import scrapy
 
-#### 3. **Downloader**
 
-Downloader 负责从网络上获取页面内容，它是 Scrapy 中的核心组件，使用了 Twisted 异步库，能够高效地处理大量的请求。
+class QuoteSpider(scrapy.Spider):
+    name = "quotes"
+    start_urls = ["https://quotes.toscrape.com/"]
 
-- **作用**：下载网页内容。
-- **交互**：Downloader 从 Scheduler 获取请求，下载网页后将结果返回给相应的 Spider。
+    def parse(self, response):
+        for quote in response.css("div.quote"):
+            yield {
+                "text": quote.css("span.text::text").get(),
+                "author": quote.css("small.author::text").get(),
+            }
 
-#### 4. **Item**
+        next_page = response.css("li.next a::attr(href)").get()
+        if next_page:
+            yield response.follow(next_page, callback=self.parse)
+```
 
-Item 是用来存储爬取到的数据的对象。它的作用类似于一个字典，存储爬取数据的各个字段。在 Spider 的 `parse` 方法中，爬取的数据会被封装成 Item 对象，并返回给 Pipeline 进行后续处理。
+`parse` 既是数据解析入口，也可以生成后续请求，从而形成异步抓取图。
 
-- **作用**：数据存储。
-- **交互**：Spider 中提取的数据会存储到 Item 中，然后传递给 Pipeline 进行后续处理。
+## Scheduler
 
-#### 5. **Pipeline**
+Scheduler 保存待处理请求并决定调度顺序。默认使用去重过滤器避免重复 Request，实际顺序还受优先级、深度、并发和重试策略影响。
 
-Pipeline 负责处理爬取的数据。它通常用于清洗数据、验证数据、去重、存储到数据库等操作。Scrapy 支持多个管道，可以在设置文件中配置不同的管道处理顺序。
+需要注意：
 
-- **作用**：数据处理和存储。
-- **交互**：Spider 生成的 Item 对象会传递给 Pipeline 进行处理，可以在 Pipeline 中执行如数据清洗、验证、去重、存储等操作。
+- URL 规范化不完整会产生重复抓取；
+- 超大站点需要分布式队列和持久化调度；
+- 全站去重集合会占用内存，应根据规模设计后端。
 
-#### 6. **Settings**
+## Downloader 与中间件
 
-Settings 是 Scrapy 项目的配置文件，包含了项目的所有配置信息，如 User-Agent、下载延迟、并发数、日志级别等。
+Downloader 负责发送 HTTP 请求。Downloader Middleware 可处理代理、Cookie、重试和请求签名，Spider Middleware 则在响应进入或离开 Spider 时介入。
 
-- **作用**：配置项目和调度策略。
-- **交互**：Settings 文件通过 Scrapy 配置系统提供参数给框架的各个模块，如下载延迟、User-Agent、日志级别等。
+```python
+DOWNLOAD_DELAY = 0.5
+CONCURRENT_REQUESTS = 16
+RETRY_TIMES = 2
+ROBOTSTXT_OBEY = True
+```
 
-### Scrapy 的工作流程
+示例参数必须在遵守站点条款、robots.txt、访问频率和法律法规的前提下使用。
 
-1. **启动爬虫**：用户通过命令行启动一个爬虫，Scrapy 会自动调用 Spider 开始爬取数据。
-2. **请求调度**：Spider 中定义的 `start_requests` 方法或者 `parse` 方法中生成的请求会传递给 Scheduler。
-3. **下载页面**：Scheduler 将请求传递给 Downloader，Downloader 异步下载网页并将页面内容返回给 Spider。
-4. **解析数据**：Spider 根据页面内容调用解析方法（如 `parse`），提取数据并封装成 Item 对象。
-5. **数据处理**：Item 对象会通过 Pipeline 进行数据处理，处理包括数据清洗、去重、存储等操作。
-6. **存储数据**：处理后的数据可以存储到文件、数据库或其他存储介质中。
+## Item 与 Pipeline
 
-### 简略的开发流程
+```python
+import scrapy
 
-1. **创建 Scrapy 项目**：首先，通过命令行创建一个新的 Scrapy 项目。
 
-   ```bash
-   scrapy startproject myproject
-   ```
+class QuoteItem(scrapy.Item):
+    text = scrapy.Field()
+    author = scrapy.Field()
+```
 
-2. **编写 Spider**：在 `spiders` 目录下创建 Spider 类，定义如何请求网页、如何解析页面。
+```python
+class NormalizePipeline:
+    def process_item(self, item, spider):
+        item["author"] = item.get("author", "").strip()
+        return item
+```
 
-   ```python
-   import scrapy
+Pipeline 可通过 `process_item`、`open_spider`、`close_spider` 管理资源。涉及数据库或网络 I/O 时，应使用异步客户端或把阻塞任务放入受控线程池。
 
-   class MySpider(scrapy.Spider):
-       name = 'my_spider'
-       start_urls = ['http://example.com']
+## 项目流程
 
-       def parse(self, response):
-           # 提取数据
-           title = response.xpath('//title/text()').get()
-           yield {'title': title}
-   ```
+```bash
+scrapy startproject myproject
+cd myproject
+scrapy genspider example example.com
+scrapy crawl example -O quotes.json
+```
 
-3. **定义 Item**：在 `items.py` 中定义数据结构。
+## 排障重点
 
-   ```python
-   import scrapy
+| 现象 | 优先检查 |
+| --- | --- |
+| 只抓第一页 | 回调、`response.follow` 与 URL 过滤 |
+| 403/429 | Header、Cookie、限速、代理与站点策略 |
+| 重复数据 | Request 去重、业务主键和 Pipeline 去重 |
+| 内存持续上升 | 去重集合、缓存、未关闭资源与大 Item |
+| 吞吐过低 | 并发、延迟、DNS、下载器瓶颈和目标端限流 |
 
-   class MyItem(scrapy.Item):
-       title = scrapy.Field()
-   ```
-
-4. **编写 Pipeline**：在 `pipelines.py` 中定义数据处理逻辑。
-
-   ```python
-   class MyPipeline:
-       def process_item(self, item, spider):
-           # 数据处理逻辑
-           return item
-   ```
-
-5. **配置 Settings**：在 `settings.py` 中设置项目参数，如并发数、延迟等。
-
-   ```python
-   BOT_NAME = 'myproject'
-   DOWNLOAD_DELAY = 2
-   ```
-
-6. **运行爬虫**：通过命令行运行爬虫，抓取数据。
-
-   ```bash
-   scrapy crawl my_spider
-   ```
-
-7. **处理数据**：数据会经过 Spider 提取后，经过 Pipeline 处理，最终存储到指定位置。
+爬虫应尊重目标站点的服务条款和 robots 规则，避免绕过访问控制或对目标造成过高负载。

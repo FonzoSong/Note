@@ -1,15 +1,54 @@
-# memcached与redis区别：
+# Memcached 简介
 
-1. Redis和Memcache都是将数据存放在内存中，都是内存数据库。不过memcache还可用于缓存其他东西，例片、视频等等
-2. Redis 不仅仅支持简单的k/v 类型的数据，同时还提供list，set，zset，hash等数据结构的存储。而memcache 只支持简单数据类型，需要客户端自己处理复杂对象。
-3. redis的速度比memcached快很多
-4. redis可以持久化其数据
-5. Redis支持数据的备份，即master-slave模式的数据备份。
-6. 使用底层模型不同，它们之间底层实现方式 以及与客户端之间通信的应用协议不一样。Redis直接自己构建了VM 机制 ，因为一般的系统调用系统函数的话，会浪费一定的时间去移动和请求。
-7. value大小：redis最大可以达到1GB，而memcache只有1MB
+Memcached 是分布式内存键值缓存，通常用于缓存数据库查询、API 响应和页面片段。数据保存在内存中，进程重启后不保证恢复。
 
-#  what is MemCache
+## 与 Redis 的区别
 
-MemCache是一个自由、源码开放、高性能、分布式的分布式内存对象缓存系统，用于动态Web应用以减轻数据库的负载。它通过在内存中缓存数据和对象来减少读取数据库的次数，从而提高了网站访问的速度。MemCaChe是一个存储键值对的HashMap，在内存中对任意的数据（比如字符串、对象等）所使用的key-value存储，数据可以来自数据库调用、API调用，或者页面渲染的结果。MemCache设计理念就是小而强大，它简单的设计促进了快速部署、易于开发并解决面对大规模的数据缓存的许多难题，而所开放的API使得MemCache能用于Java、C/C++/C#、Perl、Python、PHP、Ruby等大部分流行的程序语言。
+| 对比项 | Memcached | Redis |
+| --- | --- | --- |
+| 数据模型 | 简单的键值缓存 | 字符串、列表、集合、哈希、有序集合等 |
+| 持久化 | 不提供内建持久化 | 支持 RDB/AOF |
+| 复制与高可用 | 依赖客户端或多层方案 | 支持复制、Sentinel、Cluster |
+| 过期与淘汰 | LRU 类缓存模型 | 多种 maxmemory 策略 |
+| 典型用途 | 简单缓存、短生命周期对象 | 缓存、计数、排序、队列、会话等 |
 
-MemCache的官方网站为http://memcached.org/
+两者性能取决于网络、对象大小、并发和具体操作，不能说 Redis 在所有场景都比 Memcached 快。Memcached 的简单模型在多线程、纯键值缓存场景仍然具有优势。
+
+## 基本操作
+
+```bash
+printf 'set demo 0 60 5\r\nhello\r\nget demo\r\nquit\r\n' | nc 127.0.0.1 11211
+```
+
+```text
+STORED
+VALUE demo 0 5
+hello
+END
+```
+
+参数含义：
+
+```text
+set <key> <flags> <exptime-seconds> <bytes>
+```
+
+## 部署检查
+
+```bash
+systemctl status memcached
+ss -lntup | grep 11211
+echo stats | nc 127.0.0.1 11211
+```
+
+生产环境默认只监听私网或 localhost，并通过防火墙限制访问。Memcached 不应直接暴露到互联网。
+
+## 缓存设计
+
+- Key 应包含业务命名空间和版本，例如 `catalog:v2:item:42`。
+- Value 保持小而可重建，避免缓存超大数据对象。
+- 为热点数据设置抖动 TTL，防止集中失效。
+- 监控命中率、淘汰数、连接数和对象大小。
+- 缓存缺失必须能够安全回源，不能把缓存当作唯一数据源。
+
+官方网站：<https://memcached.org/>

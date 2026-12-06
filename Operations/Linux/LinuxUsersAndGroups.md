@@ -1,8 +1,7 @@
-### Linux用户与组管理指南
+# Linux 用户与用户组
 
----
 
-#### 一、Linux用户分类
+## 一、Linux 用户分类
 
 Linux系统中的用户根据权限可分为以下三类：
 
@@ -20,11 +19,10 @@ Linux系统中的用户根据权限可分为以下三类：
    - 用途：普通用户登录系统，权限受限，仅能访问自身目录及授权资源。
    - 特点：需通过`passwd`设置密码，通过`usermod`调整权限。
 
----
 
-#### 二、用户账号管理
+## 二、用户账号管理
 
-##### 1. 添加新用户（`useradd`）
+### 1. 添加用户
 
 **语法**：
 
@@ -54,7 +52,7 @@ useradd -d /home/sam -m sam
 useradd -s /bin/sh -g group -G adm,root gem
 ```
 
-##### 2. 删除用户（`userdel`）
+### 2. 删除用户
 
 **语法**：
 
@@ -75,7 +73,7 @@ userdel [选项] 用户名
 userdel -r sam
 ```
 
-##### 3. 修改用户（`usermod`）
+### 3. 修改用户
 
 **语法**：
 
@@ -100,7 +98,7 @@ usermod [选项] 用户名
 usermod -d /home/new_sam -g developers -s /bin/bash sam
 ```
 
-##### 4. 用户口令管理（`passwd`）
+### 4. 用户口令管理
 
 **语法**：
 
@@ -130,11 +128,10 @@ passwd -l alice
 passwd -e bob
 ```
 
----
 
-#### 三、用户组管理
+## 三、用户组管理
 
-##### 1. 添加组（`groupadd`）
+### 1. 添加组
 
 **语法**：
 
@@ -156,7 +153,7 @@ groupadd [选项] 组名
 groupadd -g 500 developers
 ```
 
-##### 2. 删除组（`groupdel`）
+### 2. 删除组
 
 **语法**：
 
@@ -171,7 +168,7 @@ groupdel 组名
 groupdel test
 ```
 
-##### 3. 修改组（`groupmod`）
+### 3. 修改组
 
 **语法**：
 
@@ -196,7 +193,7 @@ groupmod -g 501 developers
 groupmod -n new old
 ```
 
-##### 4. 用户组切换
+### 4. 用户组切换
 
 - **`newgrp`命令**：切换到指定组并继承其权限。
 
@@ -204,11 +201,10 @@ groupmod -n new old
   newgrp developers  # 切换到developers组
   ```
 
----
 
-#### 四、系统文件详解
+## 四、系统文件
 
-##### 1. `/etc/passwd`
+### 1. `/etc/passwd`
 
 格式：
 
@@ -226,7 +222,7 @@ groupmod -n new old
   alice:x:1000:100:Developer:/home/alice:/bin/bash
   ```
 
-##### 2. `/etc/shadow`
+### 2. `/etc/shadow`
 
 格式：
 
@@ -244,7 +240,7 @@ groupmod -n new old
   alice:$6$rounds=656000$...:20000:0:99999:7:::
   ```
 
-##### 3. `/etc/group`
+### 3. `/etc/group`
 
 格式：
 
@@ -254,11 +250,10 @@ groupmod -n new old
 
 - **用户列表**：以逗号分隔的组成员，如：`developers:x:500:alice,bob`。
 
----
 
-#### 五、安全配置
+## 五、安全配置
 
-##### 1. 禁用root远程登录
+### 1. 禁用 root 远程登录
 
 1. 编辑SSH配置文件：
 
@@ -278,15 +273,14 @@ groupmod -n new old
    sudo systemctl restart sshd
    ```
 
-##### 2. 其他安全建议
+### 2. 其他安全建议
 
 - **强制密码策略**：通过`/etc/login.defs`或`pam_pwquality`模块设置密码复杂度。
 - **使用SSH密钥认证**：禁用密码登录，配置`~/.ssh/authorized_keys`。
 - **定期清理无效账户**：使用`lastlog`和`faillog`检查用户登录记录。
 
----
 
-#### 六、工具与命令速查
+## 六、工具与命令速查
 
 | 场景         | 命令                            |
 | ------------ | ------------------------------- |
@@ -295,9 +289,8 @@ groupmod -n new old
 | 生成随机密码 | `openssl rand -base64 12`       |
 | 查看登录历史 | `last`                          |
 
----
 
-#### 七、注意事项
+## 七、注意事项
 
 1. **谨慎操作root权限**：避免直接使用root账户，优先通过`sudo`执行管理任务。
 2. **备份系统文件**：修改`/etc/passwd`、`/etc/shadow`前建议备份。

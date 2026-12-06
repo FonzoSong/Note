@@ -1,7 +1,11 @@
-# Networking
+# 计算机网络
 
-网络与 Web 基础知识记录，包括 WebSocket、MTU、VPN 和代理等主题。
+记录应用层协议、链路参数和代理排查方法。
 
-- `WebSocket.md`：WebSocket 协议
-- `Mtu.md`：MTU 与路径 MTU 排查
-- `VpnProxy.md`：VPN 与 SOCKS 代理
+| 文档 | 内容 |
+| --- | --- |
+| [WebSocket](WebSocket.md) | 握手、帧结构、生命周期与适用场景 |
+| [MTU 与 PMTUD](Mtu.md) | MTU、分片、TLS EOF 与透明代理排查 |
+| [VPN 与代理](VpnProxy.md) | 隧道、转发和代理模式的区别 |
+
+网络排障遵循“先分层定位，再修改参数”：先确认 DNS、路由、端口和代理链路，再检查 MTU、TLS、防火墙或内核参数。涉及路径 MTU 的调整应验证双向流量和其他应用是否受影响。

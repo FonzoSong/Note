@@ -1,48 +1,51 @@
-### **合并多个 kubeconfig 文件**
+# 管理多个 Kubernetes 集群
 
-你可以将多个 `admin.conf` 文件合并到一个 kubeconfig 文件中，并使用 `kubectl config use-context` 切换不同的集群。
+`kubeconfig` 包含集群、用户和 context。多集群操作的关键是明确当前 context，避免在错误集群执行变更。
 
-#### **步骤**
+## 临时加载多个文件
 
-1. **设置 `KUBECONFIG` 变量**
+不同系统的路径分隔符不同。Linux/macOS 使用冒号：
 
    ```bash
    export KUBECONFIG=/path/to/admin1.conf:/path/to/admin2.conf:/path/to/admin3.conf
    ```
 
-   这样 `kubectl` 就会同时加载多个配置文件。
+`kubectl` 会按顺序加载多个文件并按规则合并同名项。
 
-2. **合并配置** 你可以手动合并多个 `admin.conf`，或者让 `kubectl` 帮你合并：
+## 合并为单一配置
 
-   ```bash
-   kubectl config view --merge --flatten > ~/.kube/config
-   ```
+先备份，再合并：
 
-   这样所有的集群信息会被合并到 `~/.kube/config` 中。
+```bash
+cp ~/.kube/config ~/.kube/config.bak
+KUBECONFIG=/path/to/admin1.conf:/path/to/admin2.conf \
+  kubectl config view --merge --flatten > ~/.kube/config.merged
+mv ~/.kube/config.merged ~/.kube/config
+chmod 600 ~/.kube/config
+```
 
-3. **查看可用的 context**
+## 查看与切换 context
 
-   ```bash
-   kubectl config get-contexts
-   ```
+```bash
+kubectl config get-contexts
+kubectl config current-context
+kubectl config use-context <context-name>
+```
 
-4. **切换到指定集群**
+切换后再次确认：
 
-   ```bash
-   kubectl config use-context <context-name>
-   ```
+```bash
+kubectl cluster-info
+kubectl get nodes
+```
 
-------
+## 使用独立 kubeconfig
 
-### **使用 `--kubeconfig` 选项**
-
-如果你不想合并配置文件，可以使用 `--kubeconfig` 参数指定不同的 `admin.conf`。
-
-#### **示例**
+不改全局配置时，可直接指定文件：
 
 ```bash
 kubectl --kubeconfig=/path/to/admin1.conf get nodes
 kubectl --kubeconfig=/path/to/admin2.conf get pods -A
 ```
 
-这样可以临时指定 `kubeconfig` 文件，而不影响全局环境。
+kubeconfig 可能包含客户端证书或 Token，应限制权限并避免提交到仓库。执行删除、升级和集群级配置前，务必核对 `current-context` 与目标环境。

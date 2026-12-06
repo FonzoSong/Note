@@ -1,6 +1,8 @@
-### 深入解析YUM源及其工作原理
+# YUM 软件仓库
 
-#### YUM源的核心定义
+YUM 面向 RPM 系发行版，通过仓库元数据解析依赖、下载 RPM、校验签名并完成事务。
+
+## YUM 源的核心定义
 
 YUM源（Yellowdog Updater Modified Repository）是专为RPM系Linux发行版设计的软件仓库体系，本质上是由元数据索引和RPM软件包构成的资源集合。该资源集合可部署于多种介质：
 
@@ -10,7 +12,7 @@ YUM源（Yellowdog Updater Modified Repository）是专为RPM系Linux发行版�
 
 通过智能依赖解析机制，YUM能自动解决软件包依赖关系，形成完整的软件生态链。例如安装Apache服务时，YUM会自动检索并安装其依赖的SSL库、依赖解析模块等组件。
 
-#### YUM架构深度解析
+## YUM 架构
 
 YUM系统采用C/S架构设计，具备双重功能模块：
 
@@ -39,7 +41,7 @@ YUM系统采用C/S架构设计，具备双重功能模块：
 
 ![yum-workflow-diagram](https://raw.githubusercontent.com/FonzoSong/NoteImages/master/img/yum-workflow-diagram.png)
 
-#### YUM配置规范详解
+## YUM 配置
 
 配置文件存储于`/etc/yum.repos.d/`目录，建议采用分源配置策略（每源独立文件）。以下为增强型配置模板：
 
@@ -68,9 +70,9 @@ priority=1  # 源优先级（数值越小优先级越高）
 | proxy       | 代理服务器设置                   | http://proxy:port            |
 | mirrorlist  | 动态镜像列表地址                 | http://mirrorlist.centos.org |
 
-#### 企业级YUM源部署方案
+## 企业级部署
 
-##### 本地源建设标准流程
+### 本地源建设流程
 
 1. 介质准备：
 
@@ -110,7 +112,7 @@ priority=1  # 源优先级（数值越小优先级越高）
    yum install -y --downloadonly httpd  # 测试安装流程
    ```
 
-##### 混合源配置策略
+### 混合源配置
 
 ```ini
 [local-base]
@@ -124,7 +126,7 @@ baseurl=https://mirrors.aliyun.com/centos-stream/$stream/AppStream/$basearch/os/
 priority=2
 ```
 
-#### 高级运维技巧
+## 高级运维技巧
 
 1. **仓库健康检查**
 
@@ -154,7 +156,7 @@ priority=2
    createrepo --update /data/yum-repo/
    ```
 
-#### 故障排除指南
+## 故障排除
 
 **常见问题处理矩阵**
 

@@ -1,203 +1,195 @@
-# CPU 性能分析与优化指南
+# Linux 性能分析
 
-## 一、核心性能指标检查
+性能分析应先确认现象和时间窗口，再逐层检查 CPU、内存、磁盘、网络和依赖。固定阈值只能作为告警起点，不能替代对业务负载和硬件规格的判断。
 
-### （一）进程监控
-
-#### 1. 进程总数分析
-
-- **检查方法**：`ps -ef | wc -l`
-- **判断逻辑**：
-
-  ```mermaid
-  graph TD
-    A[总进程数>业务进程数] -->|是| B[检查进程构成]
-    A -->|否| C[正常范围]
-    B --> D[发现异常进程?]
-    D -->|是| E[终止可疑进程]
-    D -->|否| F[扩容/集群方案]
-  ```
-
-#### 2. Running队列监控
-
-- **预警规则**：
-
-  | 核心数 | 预警阈值 | 处理方案 |
-  | ------ | -------- | -------- |
-  | 4核    | >40      | 立即处理 |
-  | 8核    | >80      | 紧急处理 |
-
-- **分析流程**：
-  1. `top -b -n 1 | grep "Tasks"` 获取实时运行队列
-  2. `pidstat 1 5` 监控进程切换频率
-  3. `perf top` 分析热点函数
-
-### （二）负载与使用率
-
-#### 1. 关键指标关系
-
-$$
-\text{Load值} = \frac{\text{Running进程数} + \text{Uninterruptible进程数}}{\text{CPU逻辑核心数}}
-$$
-
-- **健康范围**：
-  - 单核：<3
-  - 多核：<N*0.7（N为逻辑核心数）
-
-#### 2. 使用率分析矩阵
-
-| 使用率区间 | 负载状态 | 建议操作      |
-| ---------- | -------- | ------------- |
-| <60%       | 健康     | 持续监控      |
-| 60%-80%    | 预警     | 分析top输出   |
-| 80%-100%   | 紧急     | 立即扩容/优化 |
-
-### （三）进程溯源方法
-
-1. **快速定位**：
-
-   ```bash
-   ps -eo pid,ppid,cmd,%mem,%cpu --sort=-%cpu | head
-   ```
-
-2. **深度分析**：
-
-   ```bash
-   perf record -F 99 -p <PID> -g -- sleep 60
-   perf report
-   ```
-
-## 二、进程管理核心知识
-
-### （一）进程生命周期模型
-
-```mermaid
-stateDiagram
-    [*] --> 新建
-    新建 --> 就绪: 资源分配完成
-    就绪 --> 运行: 被调度
-    运行 --> 终止: 执行完成
-    运行 --> 就绪: 时间片用完
-    运行 --> 阻塞: I/O请求
-    阻塞 --> 就绪: I/O完成
-    终止 --> [*]
-```
-
-### （二）进程状态详解
-
-| 状态 | 符号 | 触发场景         | 处理建议     |
-| ---- | ---- | ---------------- | ------------ |
-| 运行 | R    | CPU正在执行      | 分析CPU消耗  |
-| 休眠 | S    | 等待事件完成     | 检查I/O性能  |
-| 僵死 | Z    | 父进程未回收     | 检查父进程   |
-| 停止 | T    | 收到SIGSTOP信号  | 检查作业控制 |
-| 死锁 | D    | 不可中断内核操作 | 重启相关服务 |
-
-### （三）进程监控命令对比
-
-| 命令    | 实时性 | 交互性 | 信息深度 | 适用场景       |
-| ------- | ------ | ------ | -------- | -------------- |
-| ps      | 静态   | 无     | 基础     | 快速检查       |
-| top     | 动态   | 有     | 中等     | 实时监控       |
-| htop    | 动态   | 强     | 详细     | 交互式分析     |
-| pidstat | 动态   | 无     | 专业     | 进程级指标统计 |
-
-## 三、高级调试工具
-
-### （一）性能分析套件
+## 建立基线
 
 ```bash
-# 安装分析工具集
-yum install sysstat perf kernel-debuginfo -y
-
-# CPU使用率采样（每5秒刷新）
-mpstat -P ALL 5
-
-# 上下文切换监控
-vmstat 2 10
-
-# 软中断分析
-watch -d cat /proc/softirqs
+uname -a
+nproc
+lscpu
+free -h
+df -hT
+df -i
+uptime
+vmstat 1 10
 ```
 
-### （二）调优案例库
+记录采样时间、请求量、连接数、部署版本和最近变更。没有基线的单次快照很容易误判。
 
-1. **案例1：不可中断进程堆积**
-   - **现象**：D状态进程>10
-   - **解决方案**：
+## CPU
 
-     ```bash
-     echo 1 > /proc/sys/vm/block_dump
-     dmesg | grep "INFO: task"
-     ```
+### 负载
 
-2. **案例2：用户态CPU满载**
-   - **诊断流程**：
+```bash
+uptime
+cat /proc/loadavg
+```
 
-     ```bash
-     perf top -s comm,dso
-     strace -c -p <PID>
-     ```
+load average 反映可运行任务和不可中断任务的压力。与逻辑 CPU 数比较时，需要同时看：
 
-## 四、内存监控与优化
+- 任务是否都在争用 CPU；
+- 是否存在大量 D 状态 I/O 等待；
+- 是否绑核、使用 cgroup 配额或运行在虚拟机中；
+- 业务延迟和吞吐是否同步恶化。
 
-### （一）多维分析命令
+不存在适用于所有系统的固定“load < 3 即正常”。持续高于 CPU 容量且伴随排队和延迟上升，才说明需要进一步定位。
+
+### 使用率与排队
+
+```bash
+top -b -n 1
+mpstat -P ALL 1
+pidstat -u 1
+```
+
+重点字段：
+
+| 指标 | 含义 |
+| --- | --- |
+| us | 用户态 CPU |
+| sy | 内核态 CPU |
+| wa | I/O wait |
+| st | 虚拟化 steal |
+| r | 可运行任务队列 |
+
+单核 100% 不必然异常，关键看是否符合任务模型和是否影响延迟。
+
+## 进程
+
+```bash
+ps -eo pid,ppid,state,%cpu,%mem,etime,cmd --sort=-%cpu | head
+ps -eo pid,state,cmd | awk '$2 ~ /^[DZ]/'
+```
+
+- `R`：运行或可运行；
+- `S`：可中断睡眠；
+- `D`：不可中断睡眠，常见于等待 I/O 或内核操作；
+- `Z`：僵尸进程，子进程已退出但父进程尚未回收；
+- `T`：停止或被信号暂停。
+
+不能仅凭进程数判断系统异常。应关注特定进程、线程数、文件描述符、内存和连接量是否偏离基线。
+
+## 内存
 
 ```bash
 free -h
 cat /proc/meminfo
-vmstat -s
-slabtop -o
+vmstat 1 10
+slabtop -o | head
 ```
 
-### （二）内存指标矩阵
+`free` 中的 `buff/cache` 可被回收，重点看 `available`。以下现象需要进一步分析：
 
-| 指标         | 健康阈值   | 异常处理             |
-| ------------ | ---------- | -------------------- |
-| Cache/Buffer | <总内存30% | 检查文件系统缓存策略 |
-| Swap使用率   | <10%       | 优化内存分配或扩容   |
-| Slab占用     | <总内存15% | 分析内核对象泄露     |
-
-### （三）OOM防御策略
-
-1. **预防配置**：
-
-   ```bash
-   sysctl -w vm.panic_on_oom=1
-   sysctl -w vm.overcommit_memory=2
-   ```
-
-2. **实时监控**：
-
-   ```bash
-   dmesg -T | grep -i "oom"
-   journalctl -k -f | grep "Out of memory"
-   ```
-
-## 五、系统调优工具箱
-
-### （一）CPU亲和性设置
+- available 持续下降；
+- swap 频繁换入换出；
+- 匿名内存或 slab 无界增长；
+- OOM kill、page allocation failure；
+- 容器接近 memory cgroup 限制。
 
 ```bash
-taskset -pc 0-3 1234  # 绑定进程到0-3核
-numactl --cpubind=0 --membind=0 app
+dmesg -T | grep -Ei 'oom|out of memory|killed process'
+journalctl -k --since '30 min ago' | grep -i oom
 ```
 
-### （二）中断优化
+不要默认设置 `vm.panic_on_oom=1`。它会让系统在 OOM 时重启，是否适合取决于高可用架构和业务要求。`vm.overcommit_memory=2` 也需要严格容量管理，盲目开启会造成分配失败。
+
+## 磁盘与 I/O
 
 ```bash
-# 查看中断分布
-cat /proc/interrupts
-
-# 设置IRQ亲和性
-echo 03 > /proc/irq/19/smp_affinity
+iostat -xz 1
+iotop -o
+pidstat -d 1
+findmnt
 ```
 
-### （三）调度策略调整
+| 指标 | 说明 |
+| --- | --- |
+| `r/s` / `w/s` | 每秒读写操作数 |
+| `rkB/s` / `wkB/s` | 每秒吞吐 |
+| `await` | I/O 平均等待时间 |
+| `aqu-sz` | 平均队列长度 |
+| `%util` | 设备忙碌比例，SSD/RAID 多队列下需谨慎解读 |
+
+磁盘满、inode 满、只读挂载和文件句柄未释放是不同问题：
 
 ```bash
-chrt -f 1 /path/to/program  # 设置为FIFO策略
-nice -n -20 critical_task   # 最高优先级
+df -h
+df -i
+findmnt -o TARGET,SOURCE,FSTYPE,OPTIONS
+lsof +L1
 ```
 
-本指南通过系统化的检查流程、可视化的状态说明和实战验证的优化方案，构建了从基础监控到深度优化的完整知识体系。建议结合具体业务场景，建立常态化的性能检查机制和应急预案。
+`lsof +L1` 可查找已删除但仍被进程打开的文件。
+
+## 网络
+
+```bash
+ip -s link
+ss -s
+ss -lntp
+ss -s
+ss -tan state time-wait | wc -l
+```
+
+需要同时检查带宽、包速率、重传、丢包、连接状态、DNS 和应用延迟：
+
+```bash
+ip -s link show <iface>
+ss -H -s
+cat /proc/net/dev
+```
+
+高连接数不一定是泄漏；要结合连接状态、生命周期和应用协议。
+
+## 系统调用与热点
+
+```bash
+strace -f -T -p <pid>
+perf top
+perf record -F 99 -g -p <pid> -- sleep 30
+perf report
+```
+
+`strace` 会显著增加进程开销，只用于短时定位。`perf` 可能要求调试符号和相应权限。
+
+## 案例：不可中断进程
+
+发现大量 D 状态进程：
+
+```bash
+ps -eo pid,state,wchan:32,cmd | awk '$2=="D"'
+dmesg -T | tail -100
+iostat -xz 1
+```
+
+`wchan` 可提示进程等待的内核函数。常见原因包括磁盘路径故障、NFS 不可达、设备或文件系统问题。不要直接假定是应用死锁或贸然重启服务；先确认存储和内核日志，避免扩大数据损坏。
+
+## CPU 亲和性与实时调度
+
+```bash
+taskset -pc 0-3 <pid>
+numactl --cpubind=0 --membind=0 <command>
+```
+
+亲和性可能降低迁移和跨 NUMA 访问，但也可能破坏调度弹性和故障隔离。只有通过测量确认收益后再使用。
+
+```bash
+chrt -f 10 <command>
+nice -n 10 <command>
+```
+
+- 实时调度可能饿死普通进程，需谨慎授权。
+- `nice -20` 通常需要特权。
+- 不应把提高优先级当作性能优化。
+
+## 排查流程
+
+1. 明确症状：时延、吞吐、错误率还是资源告警？
+2. 确认范围和开始时间，对照最近变更。
+3. 看整体资源与请求指标，判断是 CPU、内存、I/O、网络还是依赖。
+4. 用进程和线程级工具定位责任组件。
+5. 保留采样和日志，再进行受控变更。
+6. 验证业务指标恢复，并记录根因和容量余量。
+
+性能优化必须同时观察收益、风险和可维护性。调高优先级、关闭 OOM 保护、修改内核参数等操作不应作为默认排查步骤。

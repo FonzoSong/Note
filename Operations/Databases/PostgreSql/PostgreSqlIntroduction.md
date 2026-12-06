@@ -1,75 +1,61 @@
-### 基本概念
+# PostgreSQL 简介
 
-1. **关系型数据库（RDBMS）**
+PostgreSQL 是开源对象关系数据库，强调 SQL 标准兼容、扩展性、事务一致性和丰富的数据类型。
 
-    - 关系型数据库管理系统（RDBMS）是一种通过表、行和列来组织和存储数据的数据库系统。在关系型数据库中，数据以结构化的方式存储，并使用 SQL（Structured Query Language）进行管理和查询。
+## 基本概念
 
-2. **ACID（原子性、一致性、隔离性、持久性）**
+| 概念 | 说明 |
+| --- | --- |
+| Database | 独立数据库，包含 schema、表、索引和扩展 |
+| Schema | 数据库内的命名空间与对象容器 |
+| Table | 行与列组成的结构，可继承并通过访问方法存储 |
+| Transaction | 具备 ACID 属性的操作单元 |
+| MVCC | 多版本并发控制，使读写能够并发进行 |
+| WAL | 预写日志，用于恢复与复制 |
 
-    - ACID 是指数据库事务的四个特性，即原子性（Atomicity）、一致性（Consistency）、隔离性（Isolation）和持久性（Durability）。这些特性确保了数据库操作的可靠性和数据的完整性。
+PostgreSQL 的默认表访问方法为 heap，表中行版本由 MVCC 管理。B-tree、Hash、GIN、GiST、BRIN 等是索引访问方法，不应与“可切换的数据库存储引擎”概念混为一谈。
 
-3. **多版本并发控制（MVCC）**
+## 进程模型
 
-    - 多版本并发控制（MVCC）是一种数据库事务管理方法，允许读取和写入操作同时进行，而不会产生锁竞争问题。每个事务都可以看到一个相对独立的数据版本，从而提高了数据库的并发性能。
+```text
+Client
+  → postmaster 接受连接
+  → 为连接分配后端进程
+  → 后端进程读取缓冲区 / WAL
+  → 后台进程执行检查点、清理、复制与恢复
+```
 
-### 工作原理
+常见后台进程包括 checkpointer、background writer、WAL writer、autovacuum launcher 与 replication launcher。
 
-1. **存储引擎（Storage Engine）**
+## 核心能力
 
-    - 存储引擎是数据库管理系统中负责存储和检索数据的组件。PostgreSQL 支持多种存储引擎，包括 B 树、哈希等，每种存储引擎都有其适用的场景和特点。
+- ACID 事务与多版本并发控制；
+- 复杂查询、CTE、窗口函数与并行查询；
+- JSONB、数组、范围、网络和地理空间等扩展类型；
+- 外键、唯一、检查、排除等约束；
+- 存储过程、函数、触发器和自定义扩展；
+- 逻辑复制、流复制与时间点恢复；
+- 丰富的索引类型和查询计划工具。
 
-2. **表空间（Tablespaces）**
+## 常用检查
 
-    - 表空间是 PostgreSQL 中用于管理存储空间的概念，可以将数据文件组织到不同的表空间中，从而实现对存储空间的管理和控制。
+```bash
+psql --version
+psql -h <host> -U <user> -d <database> -c "SELECT version();"
+```
 
-3. **后台进程（Background Processes）**
+```sql
+SELECT current_database(), current_user, inet_server_addr();
+SELECT datname, numbackends FROM pg_stat_database;
+SELECT pid, state, wait_event_type, wait_event, query
+FROM pg_stat_activity
+WHERE state <> 'idle';
+```
 
-    - PostgreSQL 包括多个后台进程，负责执行数据库的各种任务，如自动清理、日志记录、事务管理等。
+## 运维重点
 
-### 功能特性
-
-1. **扩展性（Extensibility）**
-
-    - PostgreSQL 提供了丰富的扩展功能，允许用户通过编写自定义插件来扩展其功能，包括存储过程、触发器、自定义数据类型等。
-
-2. **地理信息系统（GIS）支持**
-
-    - PostgreSQL 提供了对地理空间数据的支持，包括几何数据类型、空间索引等，使得用户可以在数据库中存储和查询地理信息数据。
-
-3. **全文搜索（Full Text Search）**
-
-    - PostgreSQL 提供了全文搜索功能，可以对文本数据进行全文检索和模糊查询，包括支持多种语言、词干提取、相似度匹配等功能。
-
-### 高级应用
-
-1. **复杂查询**
-
-    - PostgreSQL 支持复杂的 SQL 查询和联合查询，包括子查询、连接、聚合函数等，能够满足各种复杂数据处理需求。
-
-2. **存储过程和触发器**
-
-    - PostgreSQL 支持存储过程和触发器，允许用户在数据库中定义自己的业务逻辑和数据验证规则。
-
-3. **JSON 和 XML 数据类型**
-
-    - PostgreSQL 支持 JSON 和 XML 数据类型，使得用户可以存储和查询非结构化数据。
-
-### 部署和管理
-
-1. **安装和配置**
-
-    - PostgreSQL 提供了详细的安装和配置文档，用户可以根据自己的需求选择合适的版本和配置参数进行安装和配置。
-
-2. **监控和性能优化**
-
-    - PostgreSQL 提供了丰富的监控工具和性能优化技术，用户可以通过监控数据库的性能指标和优化 SQL 查询来提高数据库的性能和稳定性。
-
-### 社区和生态系统
-
-1. **开源社区**
-
-    - PostgreSQL 有一个活跃的开源社区，包括开发者、用户、贡献者等，他们不断地改进和完善 PostgreSQL，并提供技术支持和文档。
-
-2. **第三方工具和插件**
-
-    - PostgreSQL 生态系统中有许多第三方工具和插件可用，如连接池、ORM 框架、备份恢复工具等，丰富了 PostgreSQL 的功能和应用场景。
+- 监控连接数、长事务、锁等待、复制延迟和磁盘空间；
+- 为关键查询使用 `EXPLAIN (ANALYZE, BUFFERS)`；
+- 保持 autovacuum 有效，避免膨胀和事务 ID 回卷风险；
+- 备份必须包含基础备份、WAL 归档并定期做恢复演练；
+- 连接池应限制后端连接数，避免数据库被过多会话压垮。

@@ -21,7 +21,6 @@
 \]
 其余函数由此导出。此定义使三角函数可以推广到任意实数角度。
 
----
 
 ## 二、核心计算法则
 
@@ -51,7 +50,6 @@
 \tan\theta = \frac{\sin\theta}{\cos\theta},\quad \cot\theta = \frac{\cos\theta}{\sin\theta}
 \]
 
----
 
 ## 三、诱导法则（奇变偶不变，符号看象限）
 
@@ -82,7 +80,6 @@
 | \(\cos\left(\frac{\pi}{2} + \alpha\right)\) | \(-\sin\alpha\) | 奇变，二象限负   |
 | \(\tan\left(\frac{\pi}{2} + \alpha\right)\) | \(-\cot\alpha\) | 奇变，二象限负   |
 
----
 
 ## 四、和差角公式
 
@@ -96,7 +93,6 @@
 \tan(\alpha \pm \beta) = \frac{\tan\alpha \pm \tan\beta}{1 \mp \tan\alpha \tan\beta}
 \]
 
----
 
 ## 五、倍角与半角公式
 
@@ -137,7 +133,6 @@
 \]
 常用于积分运算或化简有理分式。
 
----
 
 ## 六、和差化积与积化和差
 
@@ -171,7 +166,6 @@
 \cos A - \cos B = -2 \sin\frac{A+B}{2} \sin\frac{A-B}{2}
 \]
 
----
 
 ## 七、解三角形（三角形 \(ABC\)，边 \(a\) 对角 \(A\)）
 
@@ -204,7 +198,6 @@ S = \frac{abc}{4R} \quad (\text{外接圆半径})
 S = \sqrt{s(s-a)(s-b)(s-c)} \quad (\text{海伦公式}),\ s=\frac{a+b+c}{2}
 \]
 
----
 
 ## 八、特殊角度的三角函数值
 
@@ -219,7 +212,6 @@ S = \sqrt{s(s-a)(s-b)(s-c)} \quad (\text{海伦公式}),\ s=\frac{a+b+c}{2}
 
 记忆技巧：按 \(0, \frac{1}{2}, \frac{\sqrt{2}}{2}, \frac{\sqrt{3}}{2}, 1\) 的顺序递增正弦值，余弦值则反向递减。
 
----
 
 ## 九、记忆与实用技巧
 
@@ -248,119 +240,117 @@ S = \sqrt{s(s-a)(s-b)(s-c)} \quad (\text{海伦公式}),\ s=\frac{a+b+c}{2}
    \]
    用于合并同频正弦余弦，简化表达式。
 
-   ---
+## 十、反三角函数
 
-   ## 十、反三角函数
+### 1. 定义与主值区间
 
-   ### 1. 定义与主值区间
+三角函数 \(y = \sin x\) 等在其整个定义域上不是一一对应的，因此为了得到反函数，必须限制定义域，使得函数在限制区间上是单调的。这个限制区间称为**主值区间**，得到的反函数称为反三角函数。
 
-   三角函数 \(y = \sin x\) 等在其整个定义域上不是一一对应的，因此为了得到反函数，必须限制定义域，使得函数在限制区间上是单调的。这个限制区间称为**主值区间**，得到的反函数称为反三角函数。
+| 反函数 | 记法                                                   | 定义域         | 主值区间（值域）                               | 含义                                               |
+| ------ | ------------------------------------------------------ | -------------- | ---------------------------------------------- | -------------------------------------------------- |
+| 反正弦 | \(y = \arcsin x\) 或 \(y = \sin^{-1} x\)               | \([-1, 1]\)    | \(\left[-\frac{\pi}{2}, \frac{\pi}{2}\right]\) | 正弦值为 \(x\) 的角度（在 \([-\pi/2, \pi/2]\) 内） |
+| 反余弦 | \(y = \arccos x\) 或 \(y = \cos^{-1} x\)               | \([-1, 1]\)    | \([0, \pi]\)                                   | 余弦值为 \(x\) 的角度（在 \([0, \pi]\) 内）        |
+| 反正切 | \(y = \arctan x\) 或 \(y = \tan^{-1} x\)               | \(\mathbb{R}\) | \(\left(-\frac{\pi}{2}, \frac{\pi}{2}\right)\) | 正切值为 \(x\) 的角度（在 \((-\pi/2, \pi/2)\) 内） |
+| 反余切 | \(y = \operatorname{arccot} x\) 或 \(y = \cot^{-1} x\) | \(\mathbb{R}\) | \((0, \pi)\)                                   | 余切值为 \(x\) 的角度（在 \((0, \pi)\) 内）        |
+| 反正割 | \(y = \operatorname{arcsec} x\) 或 \(y = \sec^{-1} x\) | \(\lvert x\rvert \ge 1\) | \(\left[0,\frac{\pi}{2}\right)\cup\left(\frac{\pi}{2},\pi\right]\) | 正割值为 \(x\) 的角度 |
+| 反余割 | \(y = \operatorname{arccsc} x\) 或 \(y = \csc^{-1} x\) | \(\lvert x\rvert \ge 1\) | \(\left[-\frac{\pi}{2},0\right)\cup\left(0,\frac{\pi}{2}\right]\) | 余割值为 \(x\) 的角度 |
 
-   | 反函数 | 记法                                                   | 定义域         | 主值区间（值域）                               | 含义                                               |
-   | ------ | ------------------------------------------------------ | -------------- | ---------------------------------------------- | -------------------------------------------------- |
-   | 反正弦 | \(y = \arcsin x\) 或 \(y = \sin^{-1} x\)               | \([-1, 1]\)    | \(\left[-\frac{\pi}{2}, \frac{\pi}{2}\right]\) | 正弦值为 \(x\) 的角度（在 \([-\pi/2, \pi/2]\) 内） |
-   | 反余弦 | \(y = \arccos x\) 或 \(y = \cos^{-1} x\)               | \([-1, 1]\)    | \([0, \pi]\)                                   | 余弦值为 \(x\) 的角度（在 \([0, \pi]\) 内）        |
-   | 反正切 | \(y = \arctan x\) 或 \(y = \tan^{-1} x\)               | \(\mathbb{R}\) | \(\left(-\frac{\pi}{2}, \frac{\pi}{2}\right)\) | 正切值为 \(x\) 的角度（在 \((-\pi/2, \pi/2)\) 内） |
-   | 反余切 | \(y = \operatorname{arccot} x\) 或 \(y = \cot^{-1} x\) | \(\mathbb{R}\) | \((0, \pi)\)                                   | 余切值为 \(x\) 的角度（在 \((0, \pi)\) 内）        |
-   | 反正割 | \(y = \operatorname{arcsec} x\) 或 \(y = \sec^{-1} x\) | \(             | x                                              | \ge 1\)                                            |
-   | 反余割 | \(y = \operatorname{arccsc} x\) 或 \(y = \csc^{-1} x\) | \(             | x                                              | \ge 1\)                                            |
+**注意**：记号 \(\sin^{-1}x\) 容易与 \((\sin x)^{-1} = \csc x\) 混淆，实际使用中，\(\arcsin x\) 更为清晰。
 
-   **注意**：记号 \(\sin^{-1}x\) 容易与 \((\sin x)^{-1} = \csc x\) 混淆，实际使用中，\(\arcsin x\) 更为清晰。
+### 2. 基本恒等式
 
-   ### 2. 基本恒等式
+- **反函数与原函数复合**：
+  \[
+  \sin(\arcsin x) = x,\quad x\in[-1,1]; \qquad \arcsin(\sin x) = x,\quad x\in\left[-\frac{\pi}{2},\frac{\pi}{2}\right]
+  \]
+  \[
+  \cos(\arccos x) = x,\quad x\in[-1,1]; \qquad \arccos(\cos x) = x,\quad x\in[0,\pi]
+  \]
+  \[
+  \tan(\arctan x) = x,\quad x\in\mathbb{R}; \qquad \arctan(\tan x) = x,\quad x\in\left(-\frac{\pi}{2},\frac{\pi}{2}\right)
+  \]
 
-   - **反函数与原函数复合**：
-     \[
-     \sin(\arcsin x) = x,\quad x\in[-1,1]; \qquad \arcsin(\sin x) = x,\quad x\in\left[-\frac{\pi}{2},\frac{\pi}{2}\right]
-     \]
-     \[
-     \cos(\arccos x) = x,\quad x\in[-1,1]; \qquad \arccos(\cos x) = x,\quad x\in[0,\pi]
-     \]
-     \[
-     \tan(\arctan x) = x,\quad x\in\mathbb{R}; \qquad \arctan(\tan x) = x,\quad x\in\left(-\frac{\pi}{2},\frac{\pi}{2}\right)
-     \]
+- **互余关系**：
+  \[
+  \arcsin x + \arccos x = \frac{\pi}{2},\quad x\in[-1,1]
+  \]
+  \[
+  \arctan x + \operatorname{arccot} x = \frac{\pi}{2},\quad x\in\mathbb{R}
+  \]
 
-   - **互余关系**：
-     \[
-     \arcsin x + \arccos x = \frac{\pi}{2},\quad x\in[-1,1]
-     \]
-     \[
-     \arctan x + \operatorname{arccot} x = \frac{\pi}{2},\quad x\in\mathbb{R}
-     \]
+- **负角关系**：
+  \[
+  \arcsin(-x) = -\arcsin x,\quad \arccos(-x) = \pi - \arccos x,\quad \arctan(-x) = -\arctan x
+  \]
 
-   - **负角关系**：
-     \[
-     \arcsin(-x) = -\arcsin x,\quad \arccos(-x) = \pi - \arccos x,\quad \arctan(-x) = -\arctan x
-     \]
+- **倒数关系**（注意定义域）：
+  \[
+  \operatorname{arccsc} x = \arcsin\frac{1}{x},\quad \operatorname{arcsec} x = \arccos\frac{1}{x},\quad \operatorname{arccot} x = \frac{\pi}{2} - \arctan x
+  \]
 
-   - **倒数关系**（注意定义域）：
-     \[
-     \operatorname{arccsc} x = \arcsin\frac{1}{x},\quad \operatorname{arcsec} x = \arccos\frac{1}{x},\quad \operatorname{arccot} x = \frac{\pi}{2} - \arctan x
-     \]
+### 3. 常用三角恒等式转化
 
-   ### 3. 常用三角恒等式转化
+- \(\sin(\arccos x) = \sqrt{1-x^2},\quad \cos(\arcsin x) = \sqrt{1-x^2}\)
+- \(\tan(\arcsin x) = \frac{x}{\sqrt{1-x^2}},\quad \tan(\arccos x) = \frac{\sqrt{1-x^2}}{x}\)
+- \(\sin(\arctan x) = \frac{x}{\sqrt{1+x^2}},\quad \cos(\arctan x) = \frac{1}{\sqrt{1+x^2}}\)
 
-   - \(\sin(\arccos x) = \sqrt{1-x^2},\quad \cos(\arcsin x) = \sqrt{1-x^2}\)
-   - \(\tan(\arcsin x) = \frac{x}{\sqrt{1-x^2}},\quad \tan(\arccos x) = \frac{\sqrt{1-x^2}}{x}\)
-   - \(\sin(\arctan x) = \frac{x}{\sqrt{1+x^2}},\quad \cos(\arctan x) = \frac{1}{\sqrt{1+x^2}}\)
+### 4. 反正切的和差公式
 
-   ### 4. 反正切的和差公式
+设 \(x, y \in \mathbb{R}\)，且 \(xy \neq 1\)，则
+\[
+\arctan x \pm \arctan y = \arctan\frac{x \pm y}{1 \mp xy} + k\pi
+\]
+其中 \(k\) 需要根据 \(\arctan x \pm \arctan y\) 的实际所在象限确定（通常取 \(k=0\) 或 \(\pm1\)）。常见的简化情形：
+\[
+\arctan x + \arctan y =
+\begin{cases}
+\arctan\frac{x+y}{1-xy}, & xy < 1,\\
+\arctan\frac{x+y}{1-xy} + \pi, & x>0,\ y>0,\ xy>1,\\
+\arctan\frac{x+y}{1-xy} - \pi, & x<0,\ y<0,\ xy>1.
+\end{cases}
+\]
 
-   设 \(x, y \in \mathbb{R}\)，且 \(xy \neq 1\)，则
-   \[
-   \arctan x \pm \arctan y = \arctan\frac{x \pm y}{1 \mp xy} + k\pi
-   \]
-   其中 \(k\) 需要根据 \(\arctan x \pm \arctan y\) 的实际所在象限确定（通常取 \(k=0\) 或 \(\pm1\)）。常见的简化情形：
-   \[
-   \arctan x + \arctan y =
-   \begin{cases}
-   \arctan\frac{x+y}{1-xy}, & xy < 1,\\
-   \arctan\frac{x+y}{1-xy} + \pi, & x>0,\ y>0,\ xy>1,\\
-   \arctan\frac{x+y}{1-xy} - \pi, & x<0,\ y<0,\ xy>1.
-   \end{cases}
-   \]
+类似地，有
+\[
+\arctan x - \arctan y = \arctan\frac{x-y}{1+xy}\quad (xy>-1)
+\]
+（同样需注意符号调整）
 
-   类似地，有
-   \[
-   \arctan x - \arctan y = \arctan\frac{x-y}{1+xy}\quad (xy>-1)
-   \]
-   （同样需注意符号调整）
+### 5. 导数公式
 
-   ### 5. 导数公式
+\[
+\frac{d}{dx}\arcsin x = \frac{1}{\sqrt{1-x^2}},\quad |x|<1
+\]
+\[
+\frac{d}{dx}\arccos x = -\frac{1}{\sqrt{1-x^2}},\quad |x|<1
+\]
+\[
+\frac{d}{dx}\arctan x = \frac{1}{1+x^2}
+\]
+\[
+\frac{d}{dx}\operatorname{arccot} x = -\frac{1}{1+x^2}
+\]
+\[
+\frac{d}{dx}\operatorname{arcsec} x = \frac{1}{|x|\sqrt{x^2-1}},\quad |x|>1
+\]
+\[
+\frac{d}{dx}\operatorname{arccsc} x = -\frac{1}{|x|\sqrt{x^2-1}},\quad |x|>1
+\]
 
-   \[
-   \frac{d}{dx}\arcsin x = \frac{1}{\sqrt{1-x^2}},\quad |x|<1
-   \]
-   \[
-   \frac{d}{dx}\arccos x = -\frac{1}{\sqrt{1-x^2}},\quad |x|<1
-   \]
-   \[
-   \frac{d}{dx}\arctan x = \frac{1}{1+x^2}
-   \]
-   \[
-   \frac{d}{dx}\operatorname{arccot} x = -\frac{1}{1+x^2}
-   \]
-   \[
-   \frac{d}{dx}\operatorname{arcsec} x = \frac{1}{|x|\sqrt{x^2-1}},\quad |x|>1
-   \]
-   \[
-   \frac{d}{dx}\operatorname{arccsc} x = -\frac{1}{|x|\sqrt{x^2-1}},\quad |x|>1
-   \]
+### 6. 积分公式（简单列举）
 
-   ### 6. 积分公式（简单列举）
+由导数公式逆向可得：
+\[
+\int \frac{dx}{\sqrt{1-x^2}} = \arcsin x + C
+\]
+\[
+\int \frac{dx}{1+x^2} = \arctan x + C
+\]
+\[
+\int \frac{dx}{x\sqrt{x^2-1}} = \operatorname{arcsec}|x| + C
+\]
 
-   由导数公式逆向可得：
-   \[
-   \int \frac{dx}{\sqrt{1-x^2}} = \arcsin x + C
-   \]
-   \[
-   \int \frac{dx}{1+x^2} = \arctan x + C
-   \]
-   \[
-   \int \frac{dx}{x\sqrt{x^2-1}} = \operatorname{arcsec}|x| + C
-   \]
+### 7. 应用提示
 
-   ### 7. 应用提示
-
-   - 解三角方程时，若求得 \(x = \sin\theta = a\)，则通解为 \(\theta = \arcsin a + 2k\pi\) 或 \(\theta = \pi - \arcsin a + 2k\pi\)（\(k \in \mathbb{Z}\)）。同理，对于余弦、正切也有相应通解公式。
-   - 在计算器上求反三角函数时，注意其返回值只在主值区间内，需要结合题目所给条件（如角度象限）调整。
+- 解三角方程时，若求得 \(x = \sin\theta = a\)，则通解为 \(\theta = \arcsin a + 2k\pi\) 或 \(\theta = \pi - \arcsin a + 2k\pi\)（\(k \in \mathbb{Z}\)）。同理，对于余弦、正切也有相应通解公式。
+- 在计算器上求反三角函数时，注意其返回值只在主值区间内，需要结合题目所给条件（如角度象限）调整。

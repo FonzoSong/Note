@@ -1,13 +1,10 @@
----
-title: "Linux 源码编译安装四步法：从依赖准备到 Nginx 上线"
-slug: linux-source-compile-install-nginx
-summary: "一条 yum 命令装齐编译依赖，再用 configure → make → make install 三段式完成源码安装，最后用进程、端口、页面三层验证结果。"
-description: "以 Nginx 为例拆解源码编译安装的完整链路：编译工具与依赖库各自解决什么问题、configure 的检查项与常用参数、Makefile 生成的判定口径、logs 目录缺失导致的启动报错，以及装完如何确认服务真的跑起来了。附源码安装与 yum 安装对比、卸载与开机自启写法。"
----
+# Linux 源码编译
 
-> **一句话主线**：装依赖 → `./configure` 检查环境并生成 `Makefile` → `make` 编译 + `make install` 安装 → 三层验证。四步中任何一步没通过，都不要往下一步跳。
+本笔记以源码安装 Nginx 为例，说明编译依赖、`configure`、构建安装、服务化和验证流程。
 
-## 一、准备编译环境：一次性装齐工具与依赖库
+> **主线**：装依赖 → `./configure` 检查环境并生成 `Makefile` → `make` 编译和 `make install` 安装 → 进程、端口和页面三层验证。
+
+## 一、准备编译环境
 
 源码编译前先把"工具箱"装全，避免编译到一半反复补包。
 

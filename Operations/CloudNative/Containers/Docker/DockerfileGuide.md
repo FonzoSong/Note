@@ -4,7 +4,6 @@
 
 Dockerfile 是一种文本文件，包含了一系列命令，用于自动构建 Docker 镜像。通过 Dockerfile，我们可以定义镜像的基础环境、安装软件、配置运行环境等操作，从而实现自动化构建与部署。
 
----
 
 ## 2. 编写原则与最佳实践
 
@@ -26,8 +25,8 @@ Dockerfile 是一种文本文件，包含了一系列命令，用于自动构建
   - 利用多阶段构建技术，在同一个 Dockerfile 中定义多个构建阶段，从而只保留最终运行所需的文件；
   - 可以有效剔除编译工具链和中间产物，进一步减小镜像体积。
 - **管理环境变量与配置**
-  - 使用 ENV 指令设定环境变量，确保镜像在不同环境下均能正确运行；
-  - 对于敏感数据，应通过构建参数（ARG）或在容器运行时注入，而非硬编码在 Dockerfile 中。
+  - ENV 适合保存非敏感、稳定的默认配置；
+  - 敏感数据不要写入 ENV 或 ARG。构建期使用 BuildKit secret mount，运行期通过 Secret 或环境变量注入。
 - **合理暴露端口与设置工作目录**
   - 使用 EXPOSE 指令声明容器监听的端口，方便其他服务发现；
   - 使用 WORKDIR 指令设定工作目录，使后续命令在预期目录下运行。
@@ -36,7 +35,6 @@ Dockerfile 是一种文本文件，包含了一系列命令，用于自动构建
 - **编写清晰注释**
   - 在 Dockerfile 中添加必要注释，说明各步骤的用途与注意事项，方便后续维护与协作。
 
----
 
 ## 3. 示例 Dockerfile
 
@@ -44,7 +42,7 @@ Dockerfile 是一种文本文件，包含了一系列命令，用于自动构建
 
 ```dockerfile
 # 指定基础镜像
-FROM python:3.9-slim
+FROM python:3.12-slim
 
 # 设置工作目录
 WORKDIR /app
@@ -58,8 +56,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 # 暴露应用运行端口
 EXPOSE 8000
 
-# 设置运行容器时的用户（可选）
-# USER nonrootuser
+# 创建并切换非 root 用户
+RUN useradd --create-home --uid 10001 appuser
+USER appuser
 
 # 启动应用
 CMD ["python", "app.py"]
@@ -71,7 +70,6 @@ CMD ["python", "app.py"]
 >
 > 在 Dockerfile 中使用 EXPOSE 声明的端口号，在 `run` 并使用 `-P` 参数时会自动分配一个端口。
 
----
 
 ## 4. 常见问题与调试技巧
 
@@ -84,7 +82,6 @@ CMD ["python", "app.py"]
 - **缓存问题**
   - 如果修改某一层内容后，后续层仍未更新，可尝试使用 `--no-cache` 选项重新构建镜像。
 
----
 
 ## 5. 高级特性
 
@@ -196,20 +193,19 @@ USER appuser
 ### 5.9 ENTRYPOINT 指令
 
 - **用途：**
-  - 设置容器启动时运行的命令，让容器以应用程序或者服务的形式运行，不会被忽略，一定会执行。
+- 设置容器的默认可执行入口；运行时参数会追加在后面。`docker run --entrypoint` 可以覆盖它，因此仍应配合最小权限。
 - **示例：**
 
 ```dockerfile
 ENTRYPOINT ["/bin/bash","-c","echo hello docker"]
 ```
 
----
 
 ## 6. 使用建议与注意事项
 
-- 使用 ARG 定义构建参数时，避免将敏感信息写入 Dockerfile；
+- ARG 可能出现在镜像历史和构建日志中，不得用于密码、Token 或私钥；
 - ENV 设置的环境变量在镜像中长期存在，适合存储应用运行时所需的配置信息；
 - 利用 HEALTHCHECK 能够及时发现并处理应用异常，提升系统稳定性；
 - ONBUILD 指令可使基础镜像更具扩展性，但在公共镜像中使用时要考虑对子镜像的影响；
 - 合理使用 LABEL、VOLUME、WORKDIR、USER 等指令，可以使镜像更加规范、易于维护和安全。
-- 多个 CMD、ENTRYPOINT 命令只有最后一个 CMD、ENTRYPOINT 会执行。
+- 多个 CMD、ENTRYPOINT 指令只有最后一个生效；Exec 形式更适合信号传递。

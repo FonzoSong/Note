@@ -5,7 +5,6 @@
 > **标记说明**：★ = 面试必考，必须能做到"说出命令 + 参数 + 用途"三件套；☆ = 高频加分项。
 > **背诵方法建议**：先记场景（排查什么问题）→ 再记命令骨架 → 最后记参数。面试官考的是"什么情况下用它"，不是参数手册。
 
----
 
 ## 一、系统信息与硬件查看
 
@@ -32,7 +31,6 @@
 - 「服务器 load 高怎么看？」→ `uptime` 确认负载 → `top` 定位进程 → 区分是 CPU 高还是 iowait 高。
 - 「free 里内存快满了正常吗？」→ 正常，Linux 空闲内存是浪费；重点看 available，cache 在应用需要时会自动回收。
 
----
 
 ## 二、文件与目录基础操作
 
@@ -49,7 +47,6 @@
 | ☆ `tree` | `tree -L 2` | 目录树展示，看项目结构 |
 | ★ `stat` | `stat file` | 精确看 atime/mtime/ctime：修改时间是 mtime，改权限属主是 ctime |
 
----
 
 ## 三、文本处理（笔试大题高发区）
 
@@ -113,7 +110,6 @@
 | ☆ `xargs` | `find . -name "*.tmp" \| xargs rm -f` | 把前段输出转成后段参数；文件名带空格用 `xargs -0` |
 | ★ `tee` | `echo "hello" \| tee -a /etc/motd` | 一边显示一边写入；脚本里 `cmd \| tee log`；`>>` 追加重定向加分 |
 
----
 
 ## 四、权限、用户与组
 
@@ -136,7 +132,6 @@
 - 「777 权限有什么问题？」→ 任何人可改可执行，脚本可被植入后门；正确做法是给属主合适权限 + 调整属主/属组。
 - 「SUID/SGID/Sticky 是什么？」→ SUID：执行时获得文件主权限（passwd 是典型，`chmod u+s`）；SGID：目录内新文件继承组；Sticky：目录内只能删自己的文件（/tmp）。
 
----
 
 ## 五、进程管理与任务调度
 
@@ -161,7 +156,6 @@
 - `0 0 1 * *` → 每月 1 号 0 点
 - `@reboot` → 开机执行
 
----
 
 ## 六、服务与系统管理（systemd）
 
@@ -176,7 +170,6 @@
 | ★ `systemd` 单元文件 | `cat /usr/lib/systemd/system/nginx.service` | 考点：服务起不来先看 ExecStart；自定义服务写 unit 文件后必须 `systemctl daemon-reload` |
 | ☆ `reboot` / `shutdown` | `shutdown -h +10` / `shutdown -c` | 10 分钟后关机 / 取消；面试提一句"直接 reboot 不发通知是不专业的" |
 
----
 
 ## 七、网络配置与故障排查（面试占比最高）
 
@@ -217,7 +210,6 @@
 - 「服务器访问外网不通，怎么排查？」→ 标准链路：`ip addr` 看本机 IP → `ping` 网关 → `ip route` 看默认路由 → `ping 8.8.8.8` 证连通 → `dig` 证 DNS → `iptables/firewalld` 证策略 → 云环境查安全组。**按 OSI 分层从上往下讲，思路比命令更重要。**
 - 「TIME_WAIT 很多有影响吗？」→ 主动关闭方才会积累；少量正常（等 2MSL），上万级考虑调 `tcp_tw_reuse`、用长连接/连接池，别乱开 `tcp_tw_recycle`（NAT 环境会出问题，新版内核已移除）。
 
----
 
 ## 八、磁盘、分区与文件系统
 
@@ -234,7 +226,6 @@
 | ☆ RAID | `cat /proc/mdstat`；`mdadm --detail /dev/md0`；`mdadm /dev/md0 --rebuild /dev/sdc` | 软 RAID 级别口头考点：**RAID0 条带无冗余、RAID1 镜像、RAID5 分布式校验允许坏 1 盘、RAID10 先镜像后条带** |
 | ★ inode | `df -i` | inode 是什么：文件的元数据索引节点，大小固定；**大量小文件可耗尽 inode**；修复：删无用碎文件或 mkfs 时调大 inode 比例 |
 
----
 
 ## 九、日志与故障排查
 
@@ -247,7 +238,6 @@
 | ★ 误删恢复 | 场景：rm -rf 误删 | 口头标准答案：**立即停止写入**（最好卸载或 remount 只读）→ ext4 可试 extundelete/debugfs，xfs 难恢复 → 靠备份/快照；**未保存的文件句柄可通过 `/proc/PID/fd` 找回内容**（进程还持有时有救）→ 引申：所以要有备份策略 |
 | ★ 大日志清理 | 正确姿势 | **不能 rm 正在写的日志**（句柄不释放，空间不回收）→ 用 `> app.log` 或 `truncate -s 0 app.log` 清空；日志轮转用 logrotate（`copytruncate` vs create 模式） |
 
----
 
 ## 十、性能分析与压测排查
 
@@ -274,7 +264,6 @@
 6. 网络型：`sar -n DEV` / `ss -s` 看带宽与连接状态堆积
 > 答题强调"从整体到局部、先定位类型再下钻进程"，思路分比命令分更重要。
 
----
 
 ## 十一、软件包与压缩备份
 
@@ -288,7 +277,6 @@
 | ★ `source` vs `sh` | `source /etc/profile` | **source 在**当前 shell **执行（环境变量立刻生效）；sh/bash 开子 shell 执行，改了不回流**（高频口头题） |
 | ☆ `which` / `whereis` / `type` | `which nginx` | which 查可执行文件路径（按 PATH）；type 还能识别 alias/builtin；`alias` 查别名，`\cmd` 临时绕过别名 |
 
----
 
 ## 十二、Shell 使用进阶（脚本相关必背）
 
@@ -306,7 +294,6 @@
 | ☆ 提权排查 | `/etc/sudoers` 用 `visudo` 编辑（语法检查防锁死）；sudo 失败先看是否 sudo 组、再看日志 |
 | ☆ 环境变量 | `env` / `export PATH=$PATH:/tool`；持久化写 `~/.bashrc`（当前用户）或 `/etc/profile`（全局），改完 source |
 
----
 
 ## 十三、笔试必背命令组合 Top 10（逐条背）
 
@@ -321,7 +308,6 @@
 9. **备份配置目录并带日期**：`tar czf /backup/etc-$(date +%F).tar.gz /etc && find /backup -mtime +30 -delete`
 10. **后台跑任务且退出不挂**：`nohup ./batch.sh > batch.log 2>&1 & echo $!`（`$!` 记录 PID，kill 有据可查）
 
----
 
 ## 十四、高频口头题速答卡
 
@@ -342,7 +328,6 @@
 | yum 装不了排查 | 网络 → `ping mirrors` → repo 文件配置 → `yum clean all && makecache` → 看报错里哪个 repo 挂了可 disable 临时绕过 |
 | 一台机器怎么看 CPU 型号/内存条数/磁盘数 | `lscpu`、`free -h` + `dmidecode -t memory`、`lsblk`/`fdisk -l`，虚拟机需先说明 dmidecode 槽位信息可能不准 |
 
----
 
 ## 十五、操作系统原理与启动（初级必背理论）
 
@@ -362,7 +347,6 @@
 | ☆ OOM | 内存耗尽时内核"杀进程自保"（`dmesg \| grep -i oom` 查证）；挑选逻辑看 oom_score（占用内存大的先死）；防范：进程/容器设内存上限、保留适量 swap、监控内存水位 |
 | ☆ cron 与 anacron | cron 到点必须机器在线，错过不补；anacron 面向不常开机的机器，开机后补跑（/etc/cron.daily 等就是它管的）——实习岗爱问的区别 |
 
----
 
 ## 十六、网络与协议理论（初级必背）
 
@@ -383,7 +367,6 @@
 **常用端口速记（必背）**：
 22 SSH｜21/20 FTP｜23 Telnet｜25 SMTP｜53 DNS｜67/68 DHCP｜80 HTTP｜110/143 POP3/IMAP｜443 HTTPS｜873 rsync｜3306 MySQL｜6379 Redis｜3389 RDP｜8080 应用代理｜9200 Elasticsearch｜123 NTP(UDP)｜161 SNMP(UDP)
 
----
 
 ## 十七、常用服务三件套：Nginx / MySQL / Redis（初级明确要求会部署）
 
@@ -425,7 +408,6 @@
 **LNMP 部署顺序（"让你搭一套 Web 服务怎么做"标准话术）**：
 ① 装 MySQL，建库建号 → ② 装 PHP + php-fpm（监听 127.0.0.1:9000，www 用户运行）→ ③ 装 Nginx，server 配 root + `location ~ \.php$ { fastcgi_pass 127.0.0.1:9000; }` → ④ 放行防火墙 80，SELinux 场景检查 httpd 相关布尔值/上下文 → ⑤ `curl -I` 验证页面，报错就分层看 nginx error.log / php-fpm 日志。**答出"每一步验证再进下一步"就是加分项。**
 
----
 
 ## 十八、现场手写脚本三题（初级机考真题级，整段背诵）
 
@@ -489,7 +471,6 @@ done
 - ping 扫描网段存活：`for i in {1..254}; do ping -c1 -W1 192.168.1.$i >/dev/null 2>&1 && echo 192.168.1.$i is up; done`
 - 杀掉异常进程的组合拳：`ps -ef | grep python_app | grep -v grep | awk '{print $2}' | xargs kill -9`（`grep -v grep` 防杀到自己，笔试爱挖这个空）
 
----
 
 ## 十九、监控 / 自动化 / 容器 / 备份（初级要求"认知级"，一句话答对）
 
@@ -509,7 +490,6 @@ done
 | ★ 备份三口诀 | **全量**：一次全拷，恢复只用一份；**增量**：只备"上次备份后"的变化，备得快、恢复要全量+逐份增量（最慢）；**差异**：只备"上次全量后"的变化，恢复=全量+最后一份差异。策略话术：**3-2-1 原则**——3 份数据、2 种介质、1 份异地 |
 | ☆ CI/CD 一句话 | 代码提交后自动构建 → 自动测试 → 自动部署（Jenkins/GitLab CI），价值是"把发版从手艺活变成流水线"——被问到表达态度：愿意学 |
 
----
 
 ## 二十、初级人题、故障叙事与反问（态度分占初级面试 30%+）
 
@@ -533,7 +513,6 @@ S 背景（什么规模环境）→ T 任务（我的角色边界）→ A 行动
 
 **三个禁忌**：贬低前公司；把项目吹到自己答不上追问；说高风险操作"重启一下就好了"（要补：先评估影响、留现场证据再操作）。
 
----
 
 ## 附：CentOS 与 Ubuntu 差异对照表（防问混）
 
